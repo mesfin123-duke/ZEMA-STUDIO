@@ -48,27 +48,26 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge) 
   pyodide.globals.set('zemaWait', bridge.wait)
   pyodide.globals.set('zemaDrive', bridge.drive)
   pyodide.globals.set('zemaReadOdometry', bridge.readOdometry)
-  await pyodide.runPythonAsync(`import js
-def move_joints(angles):
+  await pyodide.runPythonAsync(`def move_joints(angles):
     """Set all robot joints in degrees."""
-    js.zemaMoveJoints(angles)
+    zemaMoveJoints(angles)
 def set_joint(index, angle):
     """Set one zero-based joint in degrees."""
-    js.zemaSetJoint(index, angle)
+    zemaSetJoint(index, angle)
 def move_linear(x, y, z):
     """Set a Cartesian target in metres (UR5 only)."""
-    js.zemaMoveLinear(x, y, z)
+    zemaMoveLinear(x, y, z)
 def log(message):
     print(message)
 async def wait(seconds):
     """Pause the running program without freezing the browser."""
-    await js.zemaWait(seconds)
+    await zemaWait(seconds)
 def drive(left, right):
     """Set differential-drive wheel angular speeds in rad/s (mobile robot only)."""
-    js.zemaDrive(left, right)
+    zemaDrive(left, right)
 def odometry():
     """Return estimated mobile robot x, z (metres) and heading (radians)."""
-    return js.zemaReadOdometry()
+    return zemaReadOdometry()
 `)
   await pyodide.runPythonAsync(code)
 }
