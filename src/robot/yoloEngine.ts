@@ -61,12 +61,8 @@ export async function detectWithYolo(
 ):Promise<YoloDetection[]> {
   const inputName=session.inputNames[0]
   if(!inputName) throw new Error('The ONNX model has no input tensor.')
-  const dims=session.inputMetadata[0]?.dimensions ?? []
-  const inputHeight=typeof dims[dims.length-2]==='number' ? dims[dims.length-2] as number : INPUT_SIZE
-  const inputWidth=typeof dims[dims.length-1]==='number' ? dims[dims.length-1] as number : INPUT_SIZE
-  const knownDimensions=[inputWidth,inputHeight].filter(value=>value>0)
-  const size=knownDimensions.length?Math.max(32,Math.min(1280,Math.max(...knownDimensions))):INPUT_SIZE
-  const targetW=inputWidth>0?inputWidth:size, targetH=inputHeight>0?inputHeight:size
+  // The export workflow in the README uses a fixed 640x640 YOLO input.
+  const targetW=INPUT_SIZE, targetH=INPUT_SIZE
   const scale=Math.min(targetW/source.width,targetH/source.height)
   const drawW=Math.round(source.width*scale), drawH=Math.round(source.height*scale)
   const padX=Math.floor((targetW-drawW)/2), padY=Math.floor((targetH-drawH)/2)
