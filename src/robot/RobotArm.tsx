@@ -54,7 +54,7 @@ function Joint({ xyz, rpy = [0, 0, 0], axis, angle, children }: {
 }
 
 function Gripper({ open }: { open: boolean }) {
-  const gap = open ? 0.046 : 0.012
+  const gap = open ? 0.075 : 0.035
   const fingerLength = 0.105
   return <group>
     {/* Tool adapter and mounting plate, dimensions in metres. */}
@@ -63,7 +63,7 @@ function Gripper({ open }: { open: boolean }) {
       <meshStandardMaterial color="#303b45" metalness={0.78} roughness={0.27} />
     </mesh>
     <mesh position={[0, 0, 0.035]} castShadow>
-      <boxGeometry args={[0.085, 0.075, 0.022]} />
+      <boxGeometry args={[0.11, 0.076, 0.036]} />
       <meshStandardMaterial color="#354957" metalness={0.68} roughness={0.3} />
     </mesh>
     <mesh position={[0, 0, 0.049]} castShadow>
@@ -71,17 +71,17 @@ function Gripper({ open }: { open: boolean }) {
       <meshStandardMaterial color="#16a995" metalness={0.5} roughness={0.32} />
     </mesh>
     {[-1, 1].map(side => (
-      <group key={side} position={[side * gap, 0, 0.052]}>
-        <mesh position={[0, 0, -fingerLength / 2]} castShadow receiveShadow>
-          <boxGeometry args={[0.012, 0.018, fingerLength]} />
+      <group key={side} position={[side * gap, 0, -0.025]}>
+        <mesh position={[0, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.016, 0.036, 0.09]} />
           <meshStandardMaterial color="#aeb9c2" metalness={0.68} roughness={0.3} />
         </mesh>
-        <mesh position={[-side * 0.007, 0, -fingerLength + 0.012]} castShadow>
-          <boxGeometry args={[0.006, 0.022, 0.026]} />
+        <mesh position={[-side * 0.006, 0, -0.027]} castShadow>
+          <boxGeometry args={[0.008, 0.032, 0.036]} />
           <meshStandardMaterial color="#263746" roughness={0.55} />
         </mesh>
         <mesh position={[-side * 0.007, 0, -fingerLength + 0.012]}>
-          <boxGeometry args={[0.002, 0.018, 0.022]} />
+          <boxGeometry args={[0.008, 0.032, 0.036]} />
           <meshStandardMaterial color="#16b7a5" roughness={0.65} />
         </mesh>
       </group>
