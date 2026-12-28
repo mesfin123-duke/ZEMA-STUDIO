@@ -68,7 +68,7 @@ const ur5PythonExample = [
   '    cancel_pick_and_place()',
   '    log("Pick-and-place failed: " + str(error))',
   '    raise',
-].join('\\n')
+].join('\n')
 
 function Scene({ joints, model, target, robotKind, mobilePose, lidarReadings, navigationPath, dynamicObstacles, gripperOpen, graspObjectPosition, conveyorPackagePosition, conveyorRunning, conveyorSpeed }: { joints: number[]; model: LoadedURDF | null; target: [number, number, number]; robotKind: RobotKind; mobilePose: MobilePose; lidarReadings: LidarReading[]; navigationPath: NavigationPoint[]; dynamicObstacles: DynamicObstacle[]; gripperOpen: boolean; graspObjectPosition: [number, number, number]; conveyorPackagePosition: [number,number,number]; conveyorRunning: boolean; conveyorSpeed: number }) {
   return <>
@@ -373,7 +373,7 @@ export default function App() {
     setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)
   }
   const position = fk.endEffector
-  const chooseRobot = (kind: RobotKind) => { cancelNavigation(); setMobilePose(resetMobilePose()); wheelCommand.current = { left: 0, right: 0 }; setModel(null); setRobotKind(kind); setRunning(false); setGripperOpen(true); setJoints(kind === 'ur5' ? initial : [0, 0]); setPythonCode(kind === 'mobile' ? 'drive(3.0, 3.0)\\nawait wait(2)\\ndrive(0.0, 0.0)\\nlog(odometry())' : kind === 'planar2r' ? 'move_joints([45, -30])\\nlog(\"Planar arm command sent\")' : ur5PythonExample); setTab('joints'); setImportError('') }
+  const chooseRobot = (kind: RobotKind) => { cancelNavigation(); setMobilePose(resetMobilePose()); wheelCommand.current = { left: 0, right: 0 }; setModel(null); setRobotKind(kind); setRunning(false); setGripperOpen(true); setJoints(kind === 'ur5' ? initial : [0, 0]); setPythonCode(kind === 'mobile' ? 'drive(3.0, 3.0)\nawait wait(2)\ndrive(0.0, 0.0)\nlog(odometry())' : kind === 'planar2r' ? 'move_joints([45, -30])\nlog(\"Planar arm command sent\")' : ur5PythonExample); setTab('joints'); setImportError('') }
   const startNavigation = (x: number, z: number) => {
     if (robotKind !== 'mobile' || model) return false
     const goal = { x: Number(x), z: Number(z) }
