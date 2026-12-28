@@ -56,7 +56,7 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
     <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
       <span>Simulation time <b>{telemetry?telemetry.time.toFixed(2)+' s':'0.00 s'}</b></span><span>Contact pairs <b>{telemetry?.contacts??0}</b></span>
       <span>Peak joint speed <b>{telemetry?Math.max(...telemetry.jointVelocities.map(Math.abs)).toFixed(1)+' °/s':'—'}</b></span><span>Peak arm torque <b>{telemetry?Math.max(...telemetry.actuatorForces.map(Math.abs)).toFixed(1)+' Nm':'—'}</b></span>
-      <span>Jaw opening <b>{telemetry?telemetry.gripperOpening.toFixed(1)+' mm':gripperOpen?'40 mm':'0 mm'}</b></span><span>Jaw force <b>{telemetry?Math.max(...telemetry.gripperForces.map(Math.abs)).toFixed(1)+' N':'—'}</b></span>
+      <span>Jaw opening <b>{telemetry?telemetry.gripperOpening.toFixed(1)+' mm':gripperOpen?'130 mm':'50 mm'}</b></span><span>Jaw force <b>{telemetry?Math.max(...telemetry.gripperForces.map(Math.abs)).toFixed(1)+' N':'—'}</b></span>
     </div>
     {error&&<p style={{color:'#ff9b9b',overflowWrap:'anywhere'}}>{error}</p>}
     <p style={{color:'#849aa8',lineHeight:1.45,marginBottom:0}}>Two actuated slide joints · frictional finger pads · free-body test block · MuJoCo contact solver. Contact pairs include all model contacts, not only object grasp contacts. Approximate geometry and actuator values; not manufacturer-validated or safety-rated.</p>
