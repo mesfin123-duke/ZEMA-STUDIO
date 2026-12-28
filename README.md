@@ -1,36 +1,37 @@
-# ZEMA Studio — Robotics Workspace
+# ZEMA Studio
 
-Browser-based robotics design and simulation environment.
+A browser-based robotics engineering workspace built with React, TypeScript, Vite, Three.js and React Three Fiber.
 
-## Phase 1
-- React + TypeScript + Vite application shell
-- Interactive Three.js viewport with orbit and zoom controls
-- Procedural six-axis robot visualization (UR5-inspired placeholder)
-- Joint sliders update the visual robot hierarchy
-- Project hierarchy, robot library, inspector, and console UI
+## Phase 1.2 — UR5 kinematics foundation
 
-> Scope: this is a visual prototype, not an official UR5 CAD/URDF model. Joint controls are visual only. Physics, collision solving, dynamics, and real robot kinematics are not implemented yet. MuJoCo is planned for Phase 2.
+- Six revolute joint controls.
+- Standard Denavit–Hartenberg forward-kinematics chain using UR5 parameters (metres and radians internally).
+- Live end-effector XYZ position in the inspector.
+- Simplified 3D link visualization driven by the computed joint-frame origins.
+- Scene axes and metric workspace grid.
 
-## Requirements
-- Windows 10/11
-- Node.js 20.19+ or 22.12+
-- npm
+## Run locally
 
-## Run
-```powershell
+```bash
 npm install
 npm run dev
 ```
-Open http://localhost:5173
 
-## Production build
-```powershell
+Open the local Vite URL printed in the terminal.
+
+## Build
+
+```bash
 npm run build
-npm run preview
 ```
 
+## Current engineering scope
+
+The kinematics implementation uses a standard DH parameterization for the UR5. The displayed robot is a simplified link/joint visualization, not an official Universal Robots CAD model or a validated URDF import. Joint limits are currently broad interactive ranges rather than the final controller-specific limits. The Run button is a UI state only. There is not yet inverse kinematics, trajectory planning, collision detection, dynamics, or MuJoCo execution.
+
 ## Roadmap
-1. Import a verified UR5 CB3 URDF model with accurate joint axes and limits.
-2. Add scene editing and project persistence.
-3. Integrate MuJoCo through a validated browser WASM runtime or hosted simulation service.
-4. Add sensors, robot control APIs, and ROS 2 connectivity.
+
+1. Validate FK against reference poses and UR5 controller conventions.
+2. Add URDF import and accurate link geometry.
+3. Add inverse kinematics and end-effector target controls.
+4. Integrate MuJoCo/WASM for dynamics and collision simulation.
