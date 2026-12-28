@@ -7,10 +7,11 @@ type Props = {
   gripperOpen: boolean
   onJoints: (values: number[]) => void
   onObjectPosition: (position: [number, number, number]) => void
+  onGraspTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'toolForce' | 'toolTorque' | 'leftPadForce' | 'rightPadForce' | 'graspQuality' | 'graspStatus' | 'graspStableSeconds'>) => void
   onRunningChange: (running: boolean) => void
 }
 
-export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onRunningChange}:Props) {
+export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange}:Props) {
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
@@ -38,14 +39,14 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
           engine.setGripperOpening(gripperOpenRef.current?1:0)
           const result=engine.step(dt)
           lastPhysicsOutputRef.current=result.joints
-          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);setTelemetry(result.telemetry)
+          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);onGraspTelemetry({toolForce:result.telemetry.toolForce,toolTorque:result.telemetry.toolTorque,leftPadForce:result.telemetry.leftPadForce,rightPadForce:result.telemetry.rightPadForce,graspQuality:result.telemetry.graspQuality,graspStatus:result.telemetry.graspStatus,graspStableSeconds:result.telemetry.graspStableSeconds});setTelemetry(result.telemetry)
         }
         previous=now;frame=requestAnimationFrame(animate)
       }
       frame=requestAnimationFrame(animate)
     }).catch(reason=>{if(!cancelled){setError(reason instanceof Error?reason.message:String(reason));setStatus('MuJoCo failed to initialize')}})
     return ()=>{cancelled=true;cancelAnimationFrame(frame);runningRef.current=false;setRunning(false);onRunningChange(false);engine?.dispose();engineRef.current=null}
-  },[active,onJoints,onObjectPosition,onRunningChange])
+  },[active,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange])
   const toggle=()=>{const next=!runningRef.current;runningRef.current=next;setRunning(next);onRunningChange(next);setStatus(next?'UR5 + gripper contact dynamics running':'Physics paused')}
   const reset=()=>{engineRef.current?.reset(targetRef.current);setTelemetry(null);setStatus('Arm and gripper physics state reset')}
   if(!active)return null
@@ -57,8 +58,10 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
       <span>Simulation time <b>{telemetry?telemetry.time.toFixed(2)+' s':'0.00 s'}</b></span><span>Contact pairs <b>{telemetry?.contacts??0}</b></span>
       <span>Peak joint speed <b>{telemetry?Math.max(...telemetry.jointVelocities.map(Math.abs)).toFixed(1)+' °/s':'—'}</b></span><span>Peak arm torque <b>{telemetry?Math.max(...telemetry.actuatorForces.map(Math.abs)).toFixed(1)+' Nm':'—'}</b></span>
       <span>Jaw opening <b>{telemetry?telemetry.gripperOpening.toFixed(1)+' mm':gripperOpen?'130 mm':'50 mm'}</b></span><span>Jaw force <b>{telemetry?Math.max(...telemetry.gripperForces.map(Math.abs)).toFixed(1)+' N':'—'}</b></span>
+      <span>Tool force X/Y/Z <b>{telemetry?telemetry.toolForce.map(v=>v.toFixed(2)).join(' / ')+' N':'—'}</b></span><span>Tool torque X/Y/Z <b>{telemetry?telemetry.toolTorque.map(v=>v.toFixed(3)).join(' / ')+' Nm':'—'}</b></span>
+      <span>Left / right pad <b>{telemetry?telemetry.leftPadForce.toFixed(2)+' / '+telemetry.rightPadForce.toFixed(2)+' N':'—'}</b></span><span>Grasp balance <b>{telemetry?(telemetry.graspQuality*100).toFixed(0)+'%':'—'}</b></span>
     </div>
-    {error&&<p style={{color:'#ff9b9b',overflowWrap:'anywhere'}}>{error}</p>}
+    {telemetry&&<div style={{marginTop:9,padding:8,borderRadius:6,background:telemetry.graspStatus==='STABLE_GRASP'?'#153b30':'#1c2a35',color:telemetry.graspStatus==='STABLE_GRASP'?'#73e3b1':'#c0d0d9'}}><b>GRASP CHECK: {telemetry.graspStatus.replaceAll('_',' ')}</b><div style={{marginTop:3}}>Bilateral contact must remain balanced for 0.5 s. Stable timer: {telemetry.graspStableSeconds.toFixed(2)} s</div></div>}{error&&<p style={{color:'#ff9b9b',overflowWrap:'anywhere'}}>{error}</p>}
     <p style={{color:'#849aa8',lineHeight:1.45,marginBottom:0}}>Two actuated slide joints · frictional finger pads · free-body test block · MuJoCo contact solver. Contact pairs include all model contacts, not only object grasp contacts. Approximate geometry and actuator values; not manufacturer-validated or safety-rated.</p>
   </section>
 }
