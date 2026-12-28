@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import RobotArm from './RobotArm'
 
 export type RobotKind = 'ur5' | 'planar2r' | 'mobile'
+export type MobilePose = { x: number; z: number; heading: number }
 
 function Link({ start, end, radius = 0.045, color = '#9aaab5' }: { start: THREE.Vector3; end: THREE.Vector3; radius?: number; color?: string }) {
   const pose = useMemo(() => {
@@ -30,9 +31,8 @@ function Planar2R({ joints }: { joints: number[] }) {
   </group>
 }
 
-function MobileRobot({ joints }: { joints: number[] }) {
-  const yaw = THREE.MathUtils.degToRad(((joints[0] ?? 0) - (joints[1] ?? 0)) * .35)
-  return <group rotation={[0,yaw,0]}>
+function MobileRobot({ pose }: { pose: MobilePose }) {
+  return <group position={[pose.x, 0, pose.z]} rotation={[0, pose.heading, 0]}>
     <mesh position={[0,.13,0]} castShadow receiveShadow><boxGeometry args={[.38,.18,.48]}/><meshStandardMaterial color="#2c5364" metalness={.45} roughness={.38}/></mesh>
     <mesh position={[0,.235,-.02]} castShadow><boxGeometry args={[.25,.06,.28]}/><meshStandardMaterial color="#aab8c2" metalness={.5}/></mesh>
     {[-1,1].map(side=><group key={side} position={[side*.205,.085,0]} rotation={[0,0,Math.PI/2]}>
@@ -44,8 +44,8 @@ function MobileRobot({ joints }: { joints: number[] }) {
   </group>
 }
 
-export default function RobotModel({ kind, joints }: { kind: RobotKind; joints: number[] }) {
+export default function RobotModel({ kind, joints, mobilePose = { x: 0, z: 0, heading: 0 } }: { kind: RobotKind; joints: number[]; mobilePose?: MobilePose }) {
   if (kind === 'planar2r') return <Planar2R joints={joints}/>
-  if (kind === 'mobile') return <MobileRobot joints={joints}/>
+  if (kind === 'mobile') return <MobileRobot pose={mobilePose}/>
   return <RobotArm joints={joints}/>
 }
