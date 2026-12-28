@@ -19,7 +19,9 @@ export type PythonRobotBridge = {
   emergencyStop: () => void
   setConveyorRunning: (running: boolean) => void
   setConveyorSpeed: (speed: number) => void
-  productionAction: (action:'start'|'resume'|'complete', destination:'A'|'B') => void
+  productionAction: (action:'start'|'resume'|'complete'|'finish', destination:'A'|'B') => void
+  runPickAndPlace: (destination:'A'|'B') => void
+  cancelPickAndPlace: () => void
   readProductionStatus: () => string
 }
 
@@ -59,7 +61,7 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
       if (error) reject(error)
       else resolve()
     }
-    const onAbort = () => finish(new Error('Python program stopped by user.'))
+    const onAbort = () => { bridge.cancelPickAndPlace(); finish(new Error('Python program stopped by user.')) }
 
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
       const message = event.data
@@ -83,6 +85,9 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
             case 'productionStart': bridge.productionAction('start','A'); break
             case 'productionResume': bridge.productionAction('resume','A'); break
             case 'productionComplete': bridge.productionAction('complete',String(args[0]).toUpperCase()==='B'?'B':'A'); break
+            case 'productionFinish': bridge.productionAction('finish',String(args[0]).toUpperCase()==='B'?'B':'A'); break
+            case 'pickAndPlace': bridge.runPickAndPlace(String(args[0]).toUpperCase()==='B'?'B':'A'); break
+            case 'cancelPickAndPlace': bridge.cancelPickAndPlace(); break
           }
         } catch (error) {
           bridge.log('Bridge error: ' + (error instanceof Error ? error.message : String(error)))
