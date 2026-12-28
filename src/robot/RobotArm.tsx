@@ -107,25 +107,27 @@ function Gripper({ position, quaternion, open }: {
       <cylinderGeometry args={[0.044,0.044,0.018,48]}/>
       <meshStandardMaterial color={MAT.steel} metalness={0.88} roughness={0.2}/>
     </mesh>
-    {/* Parallel gripper body */}
-    <mesh position={[0,0,0.079]} castShadow receiveShadow>
-      <boxGeometry args={[0.116,0.092,0.058]}/>
-      <meshStandardMaterial color={MAT.graphite2} metalness={0.62} roughness={0.3}/>
-    </mesh>
-    <mesh position={[0,0,0.111]} castShadow>
-      <boxGeometry args={[0.086,0.068,0.012]}/>
-      <meshStandardMaterial color={MAT.teal} metalness={0.45} roughness={0.32}/>
-    </mesh>
-    {[-1,1].map(side=><group key={side} position={[side*gap,0,0.015]}>
+    {/* Parallel gripper head is mounted 90 degrees forward from the flange axis. */}
+    <group position={[0,0,0.079]} rotation={[0,Math.PI/2,0]}>
       <mesh castShadow receiveShadow>
-        <boxGeometry args={[0.018,0.032,0.105]}/>
-        <meshStandardMaterial color={MAT.steel} metalness={0.78} roughness={0.26}/>
+        <boxGeometry args={[0.116,0.092,0.058]}/>
+        <meshStandardMaterial color={MAT.graphite2} metalness={0.62} roughness={0.3}/>
       </mesh>
-      <mesh position={[side*-0.006,0,0.046]} castShadow>
-        <boxGeometry args={[0.009,0.034,0.035]}/>
-        <meshStandardMaterial color={MAT.rubber} roughness={0.88}/>
+      <mesh position={[0,0,0.032]} castShadow>
+        <boxGeometry args={[0.086,0.068,0.012]}/>
+        <meshStandardMaterial color={MAT.teal} metalness={0.45} roughness={0.32}/>
       </mesh>
-    </group>)}
+      {[-1,1].map(side=><group key={side} position={[side*gap,0,-0.064]}>
+        <mesh castShadow receiveShadow>
+          <boxGeometry args={[0.018,0.032,0.105]}/>
+          <meshStandardMaterial color={MAT.steel} metalness={0.78} roughness={0.26}/>
+        </mesh>
+        <mesh position={[side*-0.006,0,0.046]} castShadow>
+          <boxGeometry args={[0.009,0.034,0.035]}/>
+          <meshStandardMaterial color={MAT.rubber} roughness={0.88}/>
+        </mesh>
+      </group>)}
+    </group>
   </group>
 }
 
