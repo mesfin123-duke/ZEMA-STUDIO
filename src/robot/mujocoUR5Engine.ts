@@ -47,11 +47,11 @@ export type UR5PhysicsTelemetry = {
 }
 
 const UR5_CB3_MJCF = `
-<mujoco model="ZEMA UR5 CB3 with parallel gripper">
+<mujoco model="ZEMA UR5 CB3 DH-aligned industrial arm">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" solver="Newton" iterations="100"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" solver="Newton" iterations="100" tolerance="1e-9"/>
   <default>
-    <joint limited="true" range="-6.283185 6.283185" damping="1.2" armature="0.08"/>
+    <joint limited="true" range="-6.283185 6.283185" damping="1.6" armature="0.08"/>
     <geom condim="3" friction="1.1 0.04 0.004" solref="0.006 1" solimp="0.95 0.99 0.001"/>
     <motor ctrllimited="true" ctrlrange="-120 120"/>
   </default>
@@ -59,39 +59,52 @@ const UR5_CB3_MJCF = `
     <light pos="1 -1 2.5" dir="-0.3 0.2 -1"/>
     <geom name="ground" type="plane" size="3 3 0.1" rgba="0.16 0.21 0.26 1"/>
     ${WORKCELL_COLLIDERS.map(item => `<geom name="workcell_${item.id.replace(/-/g,'_')}" type="box" pos="${item.x} ${-item.z} ${item.height/2}" size="${item.width/2} ${item.depth/2} ${item.height/2}" mass="0" rgba="0.35 0.42 0.48 1" friction="1.2 0.05 0.005"/>`).join('\n    ')}
+    <!-- DH base frame is 120 mm above the floor; joint 1 rotates about local Z. -->
     <body name="base" pos="0 0 0.12">
-      <geom name="base_cylinder" type="cylinder" size="0.12 0.06" mass="4.0" rgba="0.20 0.31 0.38 1"/>
-      <body name="shoulder_pan_link" pos="0 0 0.06">
+      <geom name="base_cylinder" type="cylinder" pos="0 0 -0.06" size="0.12 0.06" mass="4.0" rgba="0.20 0.31 0.38 1"/>
+      <body name="shoulder_pan_link">
         <joint name="shoulder_pan_joint" type="hinge" axis="0 0 1"/>
-        <geom name="shoulder_pan_geom" type="cylinder" size="0.085 0.055" pos="0 0 0.015" mass="1.8" rgba="0.15 0.48 0.55 1"/>
-        <body name="shoulder_lift_link" pos="0 0 0.04">
-          <joint name="shoulder_lift_joint" type="hinge" axis="0 1 0"/>
-          <geom name="shoulder_lift_geom" type="capsule" fromto="0 0 0 -0.2125 0 0" size="0.075" mass="3.7" rgba="0.72 0.77 0.81 1"/>
+        <geom name="shoulder_pan_geom" type="cylinder" size="0.085 0.055" mass="1.8" rgba="0.15 0.48 0.55 1"/>
+        <!-- A1: d1=0.089159 m, alpha1=+90 degrees. -->
+        <body name="shoulder_lift_link" pos="0 0 0.089159" quat="0.70710678 0.70710678 0 0">
+          <joint name="shoulder_lift_joint" type="hinge" axis="0 0 1"/>
+          <geom name="shoulder_lift_geom" type="capsule" fromto="0 0 0 -0.2125 0 0" size="0.075" mass="3.7" rgba="0.82 0.85 0.87 1"/>
           <geom name="shoulder_lift_tip_geom" type="sphere" pos="-0.425 0 0" size="0.078" mass="0.5" rgba="0.15 0.48 0.55 1"/>
+          <!-- A2: a2=-0.425 m, alpha2=0. -->
           <body name="elbow_link" pos="-0.425 0 0">
-            <joint name="elbow_joint" type="hinge" axis="0 1 0"/>
-            <geom name="elbow_geom" type="capsule" fromto="0 0 0 -0.196125 0 0" size="0.060" mass="2.6" rgba="0.72 0.77 0.81 1"/>
+            <joint name="elbow_joint" type="hinge" axis="0 0 1"/>
+            <geom name="elbow_geom" type="capsule" fromto="0 0 0 -0.196125 0 0" size="0.060" mass="2.6" rgba="0.82 0.85 0.87 1"/>
+            <!-- A3: a3=-0.39225 m, alpha3=0. -->
             <body name="wrist_1_link" pos="-0.39225 0 0">
-              <joint name="wrist_1_joint" type="hinge" axis="0 1 0"/>
-              <geom name="wrist_1_geom" type="cylinder" size="0.052 0.055" euler="0 90 0" mass="1.2" rgba="0.15 0.48 0.55 1"/>
-              <body name="wrist_2_link" pos="0 0 0.10915">
+              <joint name="wrist_1_joint" type="hinge" axis="0 0 1"/>
+              <geom name="wrist_1_geom" type="cylinder" size="0.052 0.055" mass="1.2" rgba="0.15 0.48 0.55 1"/>
+              <!-- A4: d4=0.10915 m, alpha4=+90 degrees. -->
+              <body name="wrist_2_link" pos="0 0 0.10915" quat="0.70710678 0.70710678 0 0">
                 <joint name="wrist_2_joint" type="hinge" axis="0 0 1"/>
-                <geom name="wrist_2_geom" type="cylinder" size="0.047 0.045" euler="0 90 0" mass="0.9" rgba="0.72 0.77 0.81 1"/>
-                <body name="wrist_3_link" pos="0 0 0.09465">
-                  <joint name="wrist_3_joint" type="hinge" axis="0 1 0"/>
-                  <geom name="wrist_3_geom" type="cylinder" size="0.041 0.041" euler="0 90 0" mass="0.65" rgba="0.15 0.48 0.55 1"/>
-                  <geom name="tool_flange" type="cylinder" size="0.038 0.025" pos="0 0 0.04115" mass="0.25" rgba="0.85 0.57 0.20 1"/>
-                  <body name="gripper_mount" pos="0 0 0.075">
-                    <geom name="gripper_palm" type="box" size="0.055 0.038 0.018" mass="0.18" rgba="0.18 0.34 0.42 1"/><site name="tool_ft_site" pos="0 0 0.018" size="0.006" rgba="0.2 0.9 0.7 0.3"/>
-                    <body name="left_finger" pos="-0.035 0 -0.025">
-                      <joint name="left_finger_slide" type="slide" axis="-1 0 0" range="0 0.04" damping="3" armature="0.01"/>
-                      <geom name="left_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
-                      <geom name="left_finger_pad" type="box" pos="0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/><site name="left_pad_site" pos="0.006 0 -0.027" size="0.006"/>
-                    </body>
-                    <body name="right_finger" pos="0.035 0 -0.025">
-                      <joint name="right_finger_slide" type="slide" axis="1 0 0" range="0 0.04" damping="3" armature="0.01"/>
-                      <geom name="right_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
-                      <geom name="right_finger_pad" type="box" pos="-0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/><site name="right_pad_site" pos="-0.006 0 -0.027" size="0.006"/>
+                <geom name="wrist_2_geom" type="cylinder" size="0.047 0.045" mass="0.9" rgba="0.82 0.85 0.87 1"/>
+                <!-- A5: d5=0.09465 m, alpha5=-90 degrees. -->
+                <body name="wrist_3_link" pos="0 0 0.09465" quat="0.70710678 -0.70710678 0 0">
+                  <joint name="wrist_3_joint" type="hinge" axis="0 0 1"/>
+                  <geom name="wrist_3_geom" type="cylinder" size="0.041 0.041" mass="0.65" rgba="0.15 0.48 0.55 1"/>
+                  <!-- A6: d6=0.0823 m; flange and tool are mounted at this frame. -->
+                  <body name="tool_flange_link" pos="0 0 0.0823">
+                    <geom name="tool_flange" type="cylinder" size="0.038 0.012" mass="0.25" rgba="0.85 0.57 0.20 1"/>
+                    <body name="gripper_mount" pos="0 0 0.02">
+                      <geom name="gripper_palm" type="box" size="0.055 0.038 0.018" mass="0.18" rgba="0.18 0.34 0.42 1"/>
+                      <site name="tool_ft_site" pos="0 0 0.018" size="0.006" rgba="0.2 0.9 0.7 0.3"/>
+                      <!-- Closed jaw centres at +/-12 mm; 40 mm slide opens each jaw outward. -->
+                      <body name="left_finger" pos="-0.012 0 -0.025">
+                        <joint name="left_finger_slide" type="slide" axis="-1 0 0" range="0 0.04" damping="3" armature="0.01"/>
+                        <geom name="left_finger_geom" type="box" size="0.009 0.016 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
+                        <geom name="left_finger_pad" type="box" pos="0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
+                        <site name="left_pad_site" pos="0.006 0 -0.027" size="0.006"/>
+                      </body>
+                      <body name="right_finger" pos="0.012 0 -0.025">
+                        <joint name="right_finger_slide" type="slide" axis="1 0 0" range="0 0.04" damping="3" armature="0.01"/>
+                        <geom name="right_finger_geom" type="box" size="0.009 0.016 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
+                        <geom name="right_finger_pad" type="box" pos="-0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
+                        <site name="right_pad_site" pos="-0.006 0 -0.027" size="0.006"/>
+                      </body>
                     </body>
                   </body>
                 </body>
