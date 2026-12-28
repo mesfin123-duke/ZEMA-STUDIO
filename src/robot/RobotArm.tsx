@@ -55,7 +55,6 @@ function Joint({ xyz, rpy = [0, 0, 0], axis, angle, children }: {
 
 function Gripper({ open }: { open: boolean }) {
   const gap = open ? 0.075 : 0.035
-  const fingerLength = 0.105
   return <group>
     {/* Tool adapter and mounting plate, dimensions in metres. */}
     <mesh position={[0, 0, 0.018]} castShadow receiveShadow>
