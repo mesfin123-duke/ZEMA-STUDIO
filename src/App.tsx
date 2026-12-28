@@ -69,7 +69,7 @@ export default function App() {
   const jointsRef=useRef(joints)
   jointsRef.current=joints
   const trajectoryStatusCallback=useCallback((status:string)=>{trajectoryStatusRef.current=status},[])
-  const appendProductionLog=useCallback((message:string)=>setPythonOutput(old=>old+'\\n'+message),[])
+  const appendProductionLog=useCallback((message:string)=>setPythonOutput(old=>old+'\n'+message),[])
   const cancelPickAndPlace=useCallback(()=>{
     sequenceAbortRef.current?.abort()
     sequenceAbortRef.current=null
@@ -386,7 +386,8 @@ export default function App() {
         emergencyStop: () => { setEmergencyStopRequest(true); log('Simulation emergency-stop request sent.'); },
         setConveyorRunning: (enabled) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};setConveyorRunning(enabled);log(enabled?'Conveyor started.':'Conveyor stopped.'); },
         setConveyorSpeed: (speed) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};const next=Math.max(0.02,Math.min(0.30,Number(speed)));setConveyorSpeed(next);log('Conveyor speed set to '+next.toFixed(2)+' m/s.'); },
-        runPickAndPlace: (destination) => { void runPickAndPlace(destination); },\n        cancelPickAndPlace,\n        productionAction: (action,destination) => { if(robotKind!=='ur5'||model){log('Production-line controls require the built-in UR5 workcell.');return};sendProductionAction(action,destination);setConveyorRunning(true);log('Production-line command: '+action+(action==='complete'?' → bin '+destination:'')); },
+        runPickAndPlace: (destination) => { void runPickAndPlace(destination); },
+        cancelPickAndPlace,\n        productionAction: (action,destination) => { if(robotKind!=='ur5'||model){log('Production-line controls require the built-in UR5 workcell.');return};sendProductionAction(action,destination);setConveyorRunning(true);log('Production-line command: '+action+(action==='complete'?' → bin '+destination:'')); },
         readOdometry: () => ({ ...mobilePoseRef.current }),
         readLidar: () => scanLidar(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current).map(reading => reading.distance),
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
