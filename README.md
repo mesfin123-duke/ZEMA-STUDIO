@@ -1,3 +1,13 @@
+## Phase 2.0 — MuJoCo WebAssembly rigid-body physics (initial mobile-robot integration)
+
+- Added the official Google DeepMind `@mujoco/mujoco` JavaScript/WebAssembly engine (pinned to 4.2.0) and a browser-side MJCF model for the differential-drive robot.
+- The physics model contains a free-moving chassis, two independently actuated hinge wheels, caster contacts, a ground plane, static walls and three collision obstacles.
+- The simulation advances with a fixed 2 ms MuJoCo timestep, gravity, rigid-body inertia, frictional contact, collision constraints and torque-limited wheel-speed servos.
+- The MuJoCo pose is sent back to the existing Three.js mobile-robot viewport. Use the **MuJoCo Physics Engine** panel in the inspector to initialize, start, pause and reset the physics simulation. Wheel-speed sliders / the existing `drive(left, right)` command provide wheel-speed targets.
+- The engine runs in the browser through the official single-threaded WASM build; it does not require a physics server or multi-threading headers.
+- Scope: this is the first real-physics integration for the built-in differential-drive robot. UR5, Planar 2R and imported URDF models still use their existing kinematic controls; they are not yet compiled into MuJoCo. The existing A* navigation and virtual sensor pipelines are not yet coupled to MuJoCo contact state. External URDF mesh assets, robot model conversion, simulation recording, and hardware validation remain future work.
+- The official JS bindings are still a work in progress; the upstream project documents browser support and platform caveats. Validate performance in the target browser and device.
+
 ## Phase 1.8.6 — YOLO image-based object detection
 
 - Added ONNX Runtime Web and a browser-side YOLO inference engine. The inference input is the actual rendered virtual-camera canvas, resized with letterboxing and converted to an RGB NCHW tensor.
