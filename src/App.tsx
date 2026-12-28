@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Grid, OrbitControls } from '@react-three/drei'
-import { Activity, Box, Code2, Cpu, FolderOpen, Gauge, Grid3X3, Layers3, Move3D, Play, RotateCcw, Save, Settings2, SlidersHorizontal, Square, Terminal, Undo2, Redo2 } from 'lucide-react'
+import { Activity, Box, Code2, Cpu, Crosshair, FolderOpen, Gauge, Grid3X3, Layers3, Move3D, Play, RotateCcw, Save, Settings2, SlidersHorizontal, Square, Terminal, Undo2, Redo2 } from 'lucide-react'
 import RobotArm from './robot/RobotArm'
 import { calculateUR5 } from './robot/ur5Kinematics'
-import { applyURDFJointValues, parseURDF, type LoadedURDF } from './robot/urdfLoader'
+import { applyURDFJointValues, parseURDF, type LoadedURDF } from './robot/urdfLoader'\nimport { solveUR5PositionIK } from './robot/ur5InverseKinematics'
 
 const initial = [0, -90, 0, -90, 0, 0]
 const names = ['Base rotation', 'Shoulder', 'Elbow', 'Wrist 1', 'Wrist 2', 'Wrist 3']
 const limits = [[-360, 360], [-360, 360], [-360, 360], [-360, 360], [-360, 360], [-360, 360]]
 
-function Scene({ joints, model }: { joints: number[]; model: LoadedURDF | null }) {
+function Scene({ joints, model, target }: { joints: number[]; model: LoadedURDF | null; target: [number, number, number] }) {
   return <>
     <color attach="background" args={['#0d1520']} />
     <ambientLight intensity={0.75} />
     <directionalLight position={[5, 8, 5]} intensity={2.2} castShadow />
     <directionalLight position={[-5, 4, -4]} intensity={0.8} color="#79b9d8" />
-    {model ? <primitive object={model.group} /> : <RobotArm joints={joints} />}
+    {model ? <primitive object={model.group} /> : <RobotArm joints={joints} />}\n    <mesh position={target}>\n      <sphereGeometry args={[0.025, 20, 16]} />\n      <meshBasicMaterial color="#ffb454" />\n    </mesh>
     <Grid args={[4, 4]} cellSize={.1} cellThickness={.55} cellColor="#263747" sectionSize={.5} sectionColor="#3a5667" fadeDistance={5} infiniteGrid />
     <ContactShadows position={[0, .001, 0]} opacity={.42} scale={2.5} blur={2.5} far={1.5} />
     <Environment preset="city" />
@@ -27,7 +27,7 @@ function Scene({ joints, model }: { joints: number[]; model: LoadedURDF | null }
 export default function App() {
   const [joints, setJoints] = useState(initial)
   const [running, setRunning] = useState(false)
-  const [tab, setTab] = useState<'joints' | 'console'>('joints')
+  const [tab, setTab] = useState<'joints' | 'console' | 'target'>('joints')\n  const [target, setTarget] = useState<[number, number, number]>(() => { const p = calculateUR5(initial).endEffector; return [p.x, p.y, p.z] })\n  const [ikMessage, setIkMessage] = useState('Set a reachable XYZ target, then solve.')
   const [model, setModel] = useState<LoadedURDF | null>(null)
   const [importError, setImportError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
@@ -48,7 +48,7 @@ export default function App() {
     }
   }
   const fk = useMemo(() => calculateUR5(joints), [joints])
-  const update = (i: number, v: number) => setJoints(old => old.map((x, j) => i === j ? v : x))
+  const update = (i: number, v: number) => setJoints(old => old.map((x, j) => i === j ? v : x))\n  const solveTarget = () => {\n    if (model) { setIkMessage('Position IK currently supports the built-in UR5 model.'); return }\n    const result = solveUR5PositionIK({ x: target[0], y: target[1], z: target[2] }, joints)\n    setJoints(result.joints)\n    setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)\n  }
   const position = fk.endEffector
   return <main className="app">
     <header className="topbar">
@@ -71,9 +71,9 @@ export default function App() {
       </aside>
       <section className="workspace">
         <div className="toolbar"><span><Move3D/> <SlidersHorizontal/> </span><b><i/> 3D VIEWPORT / PERSPECTIVE</b><button><Settings2 size={15}/> World</button></div>
-        <div className="viewport"><Canvas shadows camera={{ position: [1.8, 1.35, 2.1], fov: 42 }} dpr={[1, 2]}><Scene joints={joints} model={model}/></Canvas><div className="hud"><small>ACTIVE MODEL</small><b>{model ? model.robotName : 'UR5 · 6 AXIS ARM'}</b><span>{model ? 'Imported URDF model' : 'Standard DH forward kinematics'}</span></div><div className="viewport-status"><i/> {running ? 'SIMULATION RUNNING' : 'KINEMATICS ACTIVE'}</div></div>
-        <div className="bottom"><nav><button className={tab === 'joints' ? 'active' : ''} onClick={() => setTab('joints')}><SlidersHorizontal/> Joint controls</button><button className={tab === 'console' ? 'active' : ''} onClick={() => setTab('console')}><Terminal/> Console</button><small>JOINT INPUTS IN DEGREES · MODEL DIMENSIONS IN METRES</small></nav>
-          {tab === 'joints' ? <div className="joint-grid">{activeNames.map((n, i) => <label key={n}><span>{n}<b>{(joints[i] ?? 0).toFixed(1)}°</b></span><input type="range" min={activeLimits[i][0]} max={activeLimits[i][1]} step="1" value={joints[i] ?? 0} onChange={e => update(i, Number(e.target.value))}/><small>J{i + 1} · {activeLimits[i][0].toFixed(0)}° <i>{activeLimits[i][1].toFixed(0)}°</i></small></label>)}</div> : <div className="console"><b>FK ENGINE</b> Standard Denavit–Hartenberg transform chain evaluated for six revolute joints. End-effector position updates with each joint input. Physics and collision solving are not connected yet.</div>}
+        <div className="viewport"><Canvas shadows camera={{ position: [1.8, 1.35, 2.1], fov: 42 }} dpr={[1, 2]}><Scene joints={joints} model={model} target={target}/></Canvas><div className="hud"><small>ACTIVE MODEL</small><b>{model ? model.robotName : 'UR5 · 6 AXIS ARM'}</b><span>{model ? 'Imported URDF model' : 'Standard DH forward kinematics'}</span></div><div className="viewport-status"><i/> {running ? 'SIMULATION RUNNING' : 'KINEMATICS ACTIVE'}</div></div>
+        <div className="bottom"><nav><button className={tab === 'joints' ? 'active' : ''} onClick={() => setTab('joints')}><SlidersHorizontal/> Joint controls</button><button className={tab === 'target' ? 'active' : ''} onClick={() => setTab('target')}><Crosshair/> XYZ target</button><button className={tab === 'console' ? 'active' : ''} onClick={() => setTab('console')}><Terminal/> Console</button><small>JOINT INPUTS IN DEGREES · MODEL DIMENSIONS IN METRES</small></nav>
+          {tab === 'joints' ? <div className="joint-grid">{activeNames.map((n, i) => <label key={n}><span>{n}<b>{(joints[i] ?? 0).toFixed(1)}°</b></span><input type="range" min={activeLimits[i][0]} max={activeLimits[i][1]} step="1" value={joints[i] ?? 0} onChange={e => update(i, Number(e.target.value))}/><small>J{i + 1} · {activeLimits[i][0].toFixed(0)}° <i>{activeLimits[i][1].toFixed(0)}°</i></small></label>)}</div> : tab === 'target' ? <div className="target-panel"><div className="target-fields">{(['X', 'Y', 'Z'] as const).map((axis, index) => <label key={axis}>{axis} <small>METRES</small><input type="number" step="0.01" value={target[index]} onChange={e => setTarget(old => old.map((v, i) => i === index ? Number(e.target.value) : v) as [number, number, number])}/></label>)}</div><button className="run" onClick={solveTarget} disabled={!!model}> <Crosshair size={14}/> Solve position IK</button><span>{ikMessage}</span></div> : <div className="console"><b>FK + IK ENGINE</b> Standard Denavit–Hartenberg forward kinematics plus damped-least-squares position inverse kinematics. The IK solver controls XYZ position only; tool orientation is not constrained. Physics and collision solving are not connected yet.</div>}
         </div>
       </section>
       <aside className="right">
