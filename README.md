@@ -305,3 +305,12 @@ log("Grasp state: " + grasp["graspStatus"])
 ```
 
 **Interpretation and limits:** `STABLE_GRASP` means the simplified model detected balanced, sustained contact at both finger touch sites. It does not prove that the object is securely retained under acceleration, lifting, vibration, payload variation, or external disturbance. The force/torque values are simulated sensor outputs in the sensor frame; they are not calibrated measurements. Sensor placement, model inertias, friction, contact parameters and thresholds need validation before engineering use. This is not a safety-rated force limit or a substitute for a physical force/torque sensor.
+
+## Phase 2.5 — Industrial Safety Monitoring (simulation)
+
+- Adds live monitoring of tool force and torque magnitudes, peak joint actuator torque, peak joint speed, gripper actuator force, and total contact-pair count.
+- Default simulation trip thresholds: tool force 150 N; tool torque 25 N·m; peak joint actuator torque 110 N·m; joint speed 220°/s; gripper actuator force 32 N; total contact pairs 14. These are demonstration values, not UR5 manufacturer limits or validated safety settings.
+- Exceeding a monitored threshold latches a `PROTECTIVE_STOP` state and removes arm motor drive commands. The operator emergency-stop button latches `EMERGENCY_STOP`; use **Reset / clear safety** to reset the simulation and clear the latch.
+- Python adds `safety_status()` for inspecting the safety state. The panel provides the operator emergency-stop control.
+- Collision monitoring uses a coarse total-contact-count trip heuristic, not geometry-classified collision detection. It may require threshold tuning and can be affected by normal ground/contact pairs.
+- This is browser simulation only, not a certified protective stop, safety PLC, physical E-stop, or authorization for hardware operation. Runtime behavior and thresholds require browser validation.
