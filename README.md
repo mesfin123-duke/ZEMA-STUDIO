@@ -390,3 +390,10 @@ log("Sorted package to bin A")
   await wait(15)
   ```
 - Limitations: position-only IK does not constrain tool orientation; no collision-free path planner, singularity avoidance, calibrated approach vectors, or adaptive force controller is included. Geometry and contact sensors remain approximate simulation components, not real robot validation or safety certification.
+
+
+## UR5 CB3 CAD model
+
+The built-in UR5 arm uses the UR-Description visual CAD link meshes (Base, Shoulder, UpperArm, Forearm, Wrist1, Wrist2 and Wrist3) and URDF joint-frame dimensions. Mesh assets are stored under `public/models/ur5-cb3/`; their BSD-3-Clause license and attribution are included in that directory. The parallel-jaw gripper is a ZEMA Studio tool attachment, not a manufacturer-supplied UR5 component.
+
+The CAD arm is a visual/kinematic representation. The MuJoCo MJCF model remains a separately approximated dynamics model and must be calibrated against the same URDF frames before visual-to-physics equivalence can be claimed.
