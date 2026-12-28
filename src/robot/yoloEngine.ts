@@ -63,7 +63,8 @@ export async function detectWithYolo(
   const dims=session.inputMetadata[0]?.dimensions ?? []
   const inputHeight=typeof dims[dims.length-2]==='number' ? dims[dims.length-2] as number : INPUT_SIZE
   const inputWidth=typeof dims[dims.length-1]==='number' ? dims[dims.length-1] as number : INPUT_SIZE
-  const size=Math.max(32,Math.min(1280,Math.max(inputWidth,inputHeight)))
+  const knownDimensions=[inputWidth,inputHeight].filter(value=>value>0)
+  const size=knownDimensions.length?Math.max(32,Math.min(1280,Math.max(...knownDimensions))):INPUT_SIZE
   const targetW=inputWidth>0?inputWidth:size, targetH=inputHeight>0?inputHeight:size
   const scale=Math.min(targetW/source.width,targetH/source.height)
   const drawW=Math.round(source.width*scale), drawH=Math.round(source.height*scale)
