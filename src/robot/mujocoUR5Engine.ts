@@ -1,14 +1,22 @@
 import loadMujoco from '@mujoco/mujoco'
 
-export type UR5PhysicsTelemetry = { time: number; contacts: number; jointAngles: number[]; jointVelocities: number[]; actuatorForces: number[] }
+export type UR5PhysicsTelemetry = {
+  time: number
+  contacts: number
+  jointAngles: number[]
+  jointVelocities: number[]
+  actuatorForces: number[]
+  gripperOpening: number
+  gripperForces: number[]
+}
 
 const UR5_CB3_MJCF = `
-<mujoco model="ZEMA UR5 CB3">
+<mujoco model="ZEMA UR5 CB3 with parallel gripper">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" solver="Newton" iterations="80"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" solver="Newton" iterations="100"/>
   <default>
     <joint limited="true" range="-6.283185 6.283185" damping="1.2" armature="0.08"/>
-    <geom condim="3" friction="0.9 0.02 0.002" solref="0.008 1" solimp="0.95 0.99 0.001"/>
+    <geom condim="3" friction="1.1 0.04 0.004" solref="0.006 1" solimp="0.95 0.99 0.001"/>
     <motor ctrllimited="true" ctrlrange="-120 120"/>
   </default>
   <worldbody>
@@ -36,12 +44,29 @@ const UR5_CB3_MJCF = `
                   <joint name="wrist_3_joint" type="hinge" axis="0 1 0"/>
                   <geom type="cylinder" size="0.041 0.041" euler="0 90 0" mass="0.65" rgba="0.15 0.48 0.55 1"/>
                   <geom name="tool_flange" type="cylinder" size="0.038 0.025" pos="0 0 0.04115" mass="0.25" rgba="0.85 0.57 0.20 1"/>
+                  <body name="gripper_mount" pos="0 0 0.075">
+                    <geom name="gripper_palm" type="box" size="0.055 0.038 0.018" mass="0.18" rgba="0.18 0.34 0.42 1"/>
+                    <body name="left_finger" pos="-0.045 0 -0.025">
+                      <joint name="left_finger_slide" type="slide" axis="-1 0 0" range="0 0.04" damping="3" armature="0.01"/>
+                      <geom name="left_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
+                      <geom name="left_finger_pad" type="box" pos="0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
+                    </body>
+                    <body name="right_finger" pos="0.045 0 -0.025">
+                      <joint name="right_finger_slide" type="slide" axis="1 0 0" range="0 0.04" damping="3" armature="0.01"/>
+                      <geom name="right_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
+                      <geom name="right_finger_pad" type="box" pos="-0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
+                    </body>
+                  </body>
                 </body>
               </body>
             </body>
           </body>
         </body>
       </body>
+    </body>
+    <body name="grasp_test_object" pos="0 -0.42 0.035">
+      <freejoint name="object_free"/>
+      <geom name="grasp_test_object_geom" type="box" size="0.03 0.03 0.03" mass="0.12" friction="1.4 0.06 0.006" rgba="0.95 0.58 0.19 1"/>
     </body>
   </worldbody>
   <actuator>
@@ -51,6 +76,8 @@ const UR5_CB3_MJCF = `
     <motor name="motor_j4" joint="wrist_1_joint"/>
     <motor name="motor_j5" joint="wrist_2_joint"/>
     <motor name="motor_j6" joint="wrist_3_joint"/>
+    <position name="left_finger_servo" joint="left_finger_slide" kp="220" kv="18" ctrllimited="true" ctrlrange="0 0.04" forcelimited="true" forcerange="-35 35"/>
+    <position name="right_finger_servo" joint="right_finger_slide" kp="220" kv="18" ctrllimited="true" ctrlrange="0 0.04" forcelimited="true" forcerange="-35 35"/>
   </actuator>
 </mujoco>`
 
@@ -60,13 +87,17 @@ export class ZemaMuJoCoUR5 {
   private model: any
   private data: any
   private target: number[]
+  private gripperTarget = 0.04
   private accumulator = 0
   private disposed = false
-  private constructor(m: any, model: any, data: any, initial: number[]) { this.mujoco=m; this.model=model; this.data=data; this.target=initial.map(v=>v*Math.PI/180) }
+  private constructor(m: any, model: any, data: any, initial: number[]) {
+    this.mujoco=m; this.model=model; this.data=data
+    this.target=initial.map(v=>v*Math.PI/180)
+  }
   static async create(initialDegrees: number[]) {
     const mujoco = await loadMujoco()
     const model = mujoco.MjModel.from_xml_string(UR5_CB3_MJCF)
-    if (!model) throw new Error('MuJoCo could not compile the UR5 CB3 MJCF model.')
+    if (!model) throw new Error('MuJoCo could not compile the UR5 CB3 gripper model.')
     try {
       const data = new mujoco.MjData(model)
       const engine = new ZemaMuJoCoUR5(mujoco, model, data, initialDegrees)
@@ -74,7 +105,10 @@ export class ZemaMuJoCoUR5 {
       return engine
     } catch (error) { model.delete(); throw error }
   }
-  setTargets(degrees: number[]) { this.target = Array.from({length:6},(_,i)=>clamp(Number(degrees[i] ?? 0)*Math.PI/180,-2*Math.PI,2*Math.PI)) }
+  setTargets(degrees: number[]) {
+    this.target = Array.from({length:6},(_,i)=>clamp(Number(degrees[i] ?? 0)*Math.PI/180,-2*Math.PI,2*Math.PI))
+  }
+  setGripperOpening(opening: number) { this.gripperTarget = clamp(Number(opening),0,1)*0.04 }
   step(delta: number): { joints: number[]; telemetry: UR5PhysicsTelemetry } {
     if (this.disposed) throw new Error('MuJoCo UR5 simulation has been disposed.')
     this.accumulator += clamp(delta,0,0.05)
@@ -84,17 +118,31 @@ export class ZemaMuJoCoUR5 {
       const q=this.data.qpos as Float64Array
       const v=this.data.qvel as Float64Array
       for(let i=0;i<6;i++) this.data.ctrl[i]=clamp(55*(this.target[i]-q[i])-8*v[i],-120,120)
+      this.data.ctrl[6]=this.gripperTarget
+      this.data.ctrl[7]=this.gripperTarget
       this.mujoco.mj_step(this.model,this.data)
       this.accumulator-=dt; count++
     }
     const q=this.data.qpos as Float64Array, v=this.data.qvel as Float64Array, f=this.data.actuator_force as Float64Array
-    return { joints:Array.from({length:6},(_,i)=>q[i]*180/Math.PI), telemetry:{time:Number(this.data.time),contacts:Number(this.data.ncon),jointAngles:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),actuatorForces:Array.from({length:6},(_,i)=>f[i])} }
+    return {
+      joints:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
+      telemetry:{
+        time:Number(this.data.time), contacts:Number(this.data.ncon),
+        jointAngles:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
+        jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
+        actuatorForces:Array.from({length:6},(_,i)=>f[i]),
+        gripperOpening:Math.max(q[6] ?? 0,q[7] ?? 0)*1000,
+        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)]
+      }
+    }
   }
   reset(degrees: number[]) {
     this.mujoco.mj_resetData(this.model,this.data)
     this.target=Array.from({length:6},(_,i)=>clamp(Number(degrees[i]??0)*Math.PI/180,-2*Math.PI,2*Math.PI))
+    this.gripperTarget=0.04
     const q=this.data.qpos as Float64Array
     for(let i=0;i<6;i++) q[i]=this.target[i]
+    q[6]=0.04; q[7]=0.04
     this.accumulator=0
     this.mujoco.mj_forward(this.model,this.data)
   }
