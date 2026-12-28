@@ -8,7 +8,6 @@ declare global {
   interface Window { loadPyodide?: (options: { indexURL: string }) => Promise<PyodideInstance>; __zemaPyodide?: PyodideInstance }
 }
 let runtimePromise: Promise<PyodideInstance> | null = null
-
 async function loadRuntime() {
   if (window.__zemaPyodide) return window.__zemaPyodide
   if (!runtimePromise) {
@@ -30,23 +29,25 @@ async function loadRuntime() {
   }
   return runtimePromise
 }
-
 export type PythonRobotBridge = {
   moveJoints: (angles: number[]) => void
   setJoint: (index: number, angle: number) => void
   moveLinear: (x: number, y: number, z: number) => void
   log: (message: string) => void
   wait: (seconds: number) => Promise<void>
+  drive: (left: number, right: number) => void
+  readOdometry: () => { x: number; z: number; heading: number }
 }
-
 export async function runPythonProgram(code: string, bridge: PythonRobotBridge) {
   const pyodide = await loadRuntime()
   pyodide.setStdout({ batched: bridge.log })
-  pyodide.setStderr({ batched: (message) => bridge.log('ERROR: ' + message) })
+  pyodide.setStderr({ batched: message => bridge.log('ERROR: ' + message) })
   pyodide.globals.set('zemaMoveJoints', (values: any) => bridge.moveJoints(values?.toJs ? Array.from(values.toJs()) : Array.from(values)))
   pyodide.globals.set('zemaSetJoint', bridge.setJoint)
   pyodide.globals.set('zemaMoveLinear', bridge.moveLinear)
   pyodide.globals.set('zemaWait', bridge.wait)
+  pyodide.globals.set('zemaDrive', bridge.drive)
+  pyodide.globals.set('zemaReadOdometry', bridge.readOdometry)
   await pyodide.runPythonAsync(`import js
 def move_joints(angles):
     """Set all robot joints in degrees."""
@@ -62,6 +63,12 @@ def log(message):
 async def wait(seconds):
     """Pause the running program without freezing the browser."""
     await js.zemaWait(seconds)
+def drive(left, right):
+    """Set differential-drive wheel angular speeds in rad/s (mobile robot only)."""
+    js.zemaDrive(left, right)
+def odometry():
+    """Return estimated mobile robot x, z (metres) and heading (radians)."""
+    return js.zemaReadOdometry()
 `)
   await pyodide.runPythonAsync(code)
 }
