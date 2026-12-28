@@ -1,4 +1,4 @@
-import { COLLISION_OBSTACLES, COLLISION_WORLD } from './collisionEngine'
+import { COLLISION_OBSTACLES, COLLISION_WORLD, type CollisionObstacle } from './collisionEngine'
 import type { MobilePose } from './mobileDrive'
 
 export type LidarReading = { angle: number; distance: number; hit: boolean; obstacle: string | null }
@@ -7,7 +7,7 @@ export const DEFAULT_SENSOR_CONFIG: SensorConfig = { lidarBeams: 36, lidarRange:
 
 type RayHit = { distance: number; obstacle: string | null }
 
-function rayAabb(ox: number, oz: number, dx: number, dz: number, box: { x: number; z: number; width: number; depth: number }, maxRange: number): number | null {
+function rayAabb(ox: number, oz: number, dx: number, dz: number, box: CollisionObstacle, maxRange: number): number | null {
   const minX = box.x - box.width / 2, maxX = box.x + box.width / 2
   const minZ = box.z - box.depth / 2, maxZ = box.z + box.depth / 2
   let near = 0, far = maxRange
@@ -34,28 +34,33 @@ function rayWorld(ox: number, oz: number, dx: number, dz: number, maxRange: numb
   return valid.length ? Math.min(...valid) : null
 }
 
-export function castDistanceRay(pose: MobilePose, relativeAngleDegrees: number, maxRange = DEFAULT_SENSOR_CONFIG.lidarRange): RayHit {
+export function castDistanceRay(
+  pose: MobilePose,
+  relativeAngleDegrees: number,
+  maxRange = DEFAULT_SENSOR_CONFIG.lidarRange,
+  dynamicObstacles: CollisionObstacle[] = [],
+): RayHit {
   const angle = pose.heading + relativeAngleDegrees * Math.PI / 180
   const dx = Math.sin(angle), dz = Math.cos(angle)
   let nearest = rayWorld(pose.x, pose.z, dx, dz, maxRange) ?? maxRange
   let name: string | null = nearest < maxRange ? 'World boundary' : null
-  for (const obstacle of COLLISION_OBSTACLES) {
+  for (const obstacle of [...COLLISION_OBSTACLES, ...dynamicObstacles]) {
     const distance = rayAabb(pose.x, pose.z, dx, dz, obstacle, maxRange)
     if (distance !== null && distance < nearest) { nearest = distance; name = obstacle.name }
   }
   return { distance: Math.max(0, Math.min(maxRange, nearest)), obstacle: name }
 }
 
-export function scanLidar(pose: MobilePose, config: SensorConfig = DEFAULT_SENSOR_CONFIG): LidarReading[] {
+export function scanLidar(pose: MobilePose, config: SensorConfig = DEFAULT_SENSOR_CONFIG, dynamicObstacles: CollisionObstacle[] = []): LidarReading[] {
   const beams = Math.max(1, Math.min(720, Math.floor(config.lidarBeams)))
   return Array.from({ length: beams }, (_, index) => {
     const angle = index * 360 / beams
-    const hit = castDistanceRay(pose, angle, config.lidarRange)
+    const hit = castDistanceRay(pose, angle, config.lidarRange, dynamicObstacles)
     return { angle, distance: hit.distance, hit: hit.obstacle !== null, obstacle: hit.obstacle }
   })
 }
 
-export function readUltrasonic(pose: MobilePose, config: SensorConfig = DEFAULT_SENSOR_CONFIG): number {
+export function readUltrasonic(pose: MobilePose, config: SensorConfig = DEFAULT_SENSOR_CONFIG, dynamicObstacles: CollisionObstacle[] = []): number {
   const samples = [-config.ultrasonicHalfAngleDegrees, -config.ultrasonicHalfAngleDegrees / 2, 0, config.ultrasonicHalfAngleDegrees / 2, config.ultrasonicHalfAngleDegrees]
-  return Math.min(...samples.map(angle => castDistanceRay(pose, angle, config.ultrasonicRange).distance))
+  return Math.min(...samples.map(angle => castDistanceRay(pose, angle, config.ultrasonicRange, dynamicObstacles).distance))
 }
