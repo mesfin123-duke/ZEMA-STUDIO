@@ -151,6 +151,9 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
       <meshStandardMaterial color={MAT.shellLight} metalness={0.42} roughness={0.34}/>
     </mesh>
 
+    {/* The DH base frame is at the top of the 120 mm floor pedestal,
+        matching the physical MuJoCo base body's world position. */}
+    <group position={[0,0.12,0]}>
     {/* Six visible joint drive modules follow the DH joint axes. */}
     {p.slice(0,6).map((point,index)=><group key={index}>
       <JointModule position={point} axis={axes[index]} radius={[0.105,0.092,0.078,0.065,0.058,0.052][index]} depth={[0.085,0.082,0.074,0.062,0.055,0.05][index]}/>
@@ -158,7 +161,7 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
     </group>)}
 
     {/* Precision cast housings and tapered arm shells */}
-    <RoundedLink start={p[0].clone().setY(0.105)} end={p[1]} radius={0.105} endRadius={0.092} color={MAT.shell}/>
+    <RoundedLink start={p[0]} end={p[1]} radius={0.105} endRadius={0.092} color={MAT.shell}/>
     <RoundedLink start={p[1]} end={p[2]} radius={0.084} endRadius={0.074} color={MAT.shellLight}/>
     <RoundedLink start={p[2]} end={p[3]} radius={0.068} endRadius={0.058} color={MAT.shell}/>
     <RoundedLink start={p[3]} end={p[4]} radius={0.057} endRadius={0.051} color={MAT.graphite2}/>
@@ -174,5 +177,6 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
       <meshStandardMaterial color={MAT.rubber} roughness={0.82}/>
     </mesh>
     <Gripper position={model.endEffector} quaternion={model.toolQuaternion} open={gripperOpen}/>
+    </group>
   </group>
 }
