@@ -38,7 +38,20 @@ export default function App() {
   const [model, setModel] = useState<LoadedURDF | null>(null)
   const [importError, setImportError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const undoStack = useRef<number[][]>([])
+  const redoStack = useRef<number[][]>([])
   useEffect(() => { if (model) applyURDFJointValues(model, joints) }, [model, joints])
+  useEffect(() => {
+    if (!running) return
+    const started = Date.now()
+    const timer = window.setInterval(() => {
+      const t = (Date.now() - started) / 1000
+      setJoints(model
+        ? model.joints.map((joint, i) => Math.max(joint.lower, Math.min(joint.upper, 22 * Math.sin(t * 0.7 + i * 0.65))))
+        : initial.map((home, i) => home + 22 * Math.sin(t * 0.7 + i * 0.65)))
+    }, 33)
+    return () => window.clearInterval(timer)
+  }, [running, model])
   const activeNames = model ? model.joints.map(j => j.name) : names
   const activeLimits = model ? model.joints.map(j => [j.lower, j.upper]) : limits
   const importFile = async (file?: File) => {
@@ -46,7 +59,7 @@ export default function App() {
     try {
       const parsed = parseURDF(await file.text())
       setModel(parsed)
-      setJoints(parsed.joints.map(() => 0))
+      undoStack.current = []; redoStack.current = []; setJoints(parsed.joints.map(() => 0))
       setRunning(false)
       setTab('joints')
       setImportError(parsed.unsupportedMeshes ? parsed.unsupportedMeshes + ' mesh visual(s) need STL/DAE asset support; primitive geometry was loaded.' : '')
@@ -55,11 +68,40 @@ export default function App() {
     }
   }
   const fk = useMemo(() => calculateUR5(joints), [joints])
-  const update = (i: number, v: number) => setJoints(old => old.map((x, j) => i === j ? v : x))
+  const update = (i: number, v: number) => setJoints(old => {
+    undoStack.current.push([...old])
+    if (undoStack.current.length > 80) undoStack.current.shift()
+    redoStack.current = []
+    return old.map((x, j) => i === j ? v : x)
+  })
+  const undo = () => {
+    const previous = undoStack.current.pop()
+    if (!previous) return
+    redoStack.current.push([...joints])
+    setJoints(previous)
+    setRunning(false)
+  }
+  const redo = () => {
+    const next = redoStack.current.pop()
+    if (!next) return
+    undoStack.current.push([...joints])
+    setJoints(next)
+    setRunning(false)
+  }
+  const savePose = () => {
+    const payload = { project: 'ZEMA Studio', robot: model?.robotName ?? 'UR5', units: { jointAngles: 'degrees', position: 'metres' }, joints, endEffector: position, savedAt: new Date().toISOString() }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'zema-studio-pose.json'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
   const solveTarget = () => {
     if (model) { setIkMessage('Position IK currently supports the built-in UR5 model.'); return }
     const result = solveUR5PositionIK({ x: target[0], y: target[1], z: target[2] }, joints)
-    setJoints(result.joints)
+    undoStack.current.push([...joints]); redoStack.current = []; setJoints(result.joints)
     setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)
   }
   const position = fk.endEffector
@@ -67,7 +109,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Cpu size={19}/></div><div><b>ZEMA <em>STUDIO</em></b><small>ROBOTICS WORKSPACE</small></div></div>
       <div className="project"><i/> UR5 Kinematics Lab</div>
-      <div className="actions"><button className="icon"><Undo2/></button><button className="icon"><Redo2/></button><button className="secondary" onClick={() => fileInput.current?.click()}><FolderOpen size={15}/> Import URDF</button><input ref={fileInput} type="file" accept=".urdf,.xml,text/xml" hidden onChange={e => importFile(e.target.files?.[0])}/><button className="secondary"><Save size={15}/> Save</button><button className="run" onClick={() => setRunning(v => !v)}>{running ? <Square size={14}/> : <Play size={14}/>} {running ? 'Pause' : 'Run'}</button></div>
+      <div className="actions"><button className="icon" title="Undo joint change" onClick={undo}><Undo2/></button><button className="icon" title="Redo joint change" onClick={redo}><Redo2/></button><button className="secondary" onClick={() => fileInput.current?.click()}><FolderOpen size={15}/> Import URDF</button><input ref={fileInput} type="file" accept=".urdf,.xml,text/xml" hidden onChange={e => importFile(e.target.files?.[0])}/><button className="secondary" onClick={savePose}><Save size={15}/> Export pose</button><button className="run" onClick={() => setRunning(v => !v)}>{running ? <Square size={14}/> : <Play size={14}/>} {running ? 'Pause' : 'Run'}</button></div>
     </header>
     <div className="layout">
       <aside className="left">
@@ -94,7 +136,7 @@ export default function App() {
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section> : <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section>}
         <section><h3>ROBOT CONFIGURATION</h3><p>Robot type <b>{model ? 'URDF' : 'UR5'}</b></p><p>Degrees of freedom <b>{activeNames.length} revolute</b></p><p>Kinematics <b className="good">{model ? 'URDF joints' : 'Active · DH'}</b></p><p>Physics <b className="pending">Not connected</b></p></section>
         <section><h3>JOINT SUMMARY</h3>{activeNames.map((n, i) => <p key={n}>J{i + 1} <small>{n}</small><b>{(joints[i] ?? 0).toFixed(1)}°</b></p>)}</section>
-        <button className="reset" onClick={() => { setJoints(model ? model.joints.map(() => 0) : initial); setRunning(false) }}><RotateCcw/> Reset robot pose</button>
+        <button className="reset" onClick={() => { undoStack.current.push([...joints]); redoStack.current = []; setJoints(model ? model.joints.map(() => 0) : initial); setRunning(false) }}><RotateCcw/> Reset robot pose</button>
         <div className="note"><Activity/><span><b>{model ? 'URDF model loaded' : 'Forward kinematics enabled'}</b><small>{model ? 'Primitive link geometry and revolute/continuous joints are supported. External mesh files and prismatic joints are not yet implemented.' : 'Joint angles are evaluated with the UR5 standard DH parameter set. The rendered links are a simplified kinematic visualization, not official CAD geometry.'}</small></span></div>{importError && <div className="import-message">{importError}</div>}
       </aside>
     </div>
