@@ -10,9 +10,11 @@ type Props = {
   onGraspTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'toolForce' | 'toolTorque' | 'leftPadForce' | 'rightPadForce' | 'graspQuality' | 'graspStatus' | 'graspStableSeconds'>) => void
   onRunningChange: (running: boolean) => void
   onSafetyTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'safetyState' | 'safetyReason' | 'peakJointSpeed' | 'peakJointTorque' | 'toolForceMagnitude' | 'toolTorqueMagnitude'>) => void
+  emergencyStopRequest: boolean
+  onSafetyReset: () => void
 }
 
-export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry}:Props) {
+export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry,emergencyStopRequest,onSafetyReset}:Props) {
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
@@ -48,8 +50,9 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
     }).catch(reason=>{if(!cancelled){setError(reason instanceof Error?reason.message:String(reason));setStatus('MuJoCo failed to initialize')}})
     return ()=>{cancelled=true;cancelAnimationFrame(frame);runningRef.current=false;setRunning(false);onRunningChange(false);engine?.dispose();engineRef.current=null}
   },[active,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry])
+  useEffect(()=>{if(emergencyStopRequest&&engineRef.current){engineRef.current.emergencyStop();runningRef.current=false;setRunning(false);onRunningChange(false);setStatus('EMERGENCY STOP LATCHED')}},[emergencyStopRequest,onRunningChange])
   const toggle=()=>{const next=!runningRef.current;runningRef.current=next;setRunning(next);onRunningChange(next);setStatus(next?'UR5 + gripper contact dynamics running':'Physics paused')}
-  const reset=()=>{engineRef.current?.reset(targetRef.current);setTelemetry(null);setStatus('Physics and safety latch reset')}
+  const reset=()=>{engineRef.current?.reset(targetRef.current);setTelemetry(null);onSafetyReset();setStatus('Physics and safety latch reset')}
   const emergencyStop=()=>{engineRef.current?.emergencyStop();runningRef.current=false;setRunning(false);onRunningChange(false);setStatus('EMERGENCY STOP LATCHED')}
   if(!active)return null
   return <section style={{margin:'12px 0',padding:12,border:'1px solid #2c4555',borderRadius:9,background:'#101b25',color:'#b9cbd6',fontSize:11}}>
