@@ -352,6 +352,23 @@ log("Grasp state: " + grasp["graspStatus"])
 - Assigns an incrementing package ID when a package crosses the infeed sensor and tracks active, detected and completed package totals.
 - Automatic production mode starts the conveyor and latches a stop when the package reaches the pickup sensor. The operator or Python program can record a completed sort to bin A or B and resume the conveyor.
 - The production panel displays optical sensor states, package ID, detected/completed totals, bin counts and current/last cycle-time values.
-- Python APIs: `production_start()`, `production_resume()`, `production_complete("A")` or `production_complete("B")`. Existing conveyor APIs remain available.
+- Python APIs: `production_start()`, `production_resume()`, `production_complete("A")` or `production_complete("B")`, and `production_status()` for sensor states, package IDs, counts, bin totals and cycle time. Existing conveyor APIs remain available.
 - Sorting is currently a production-recording/routing decision only. It does not physically move the package to separate bins or autonomously execute a UR5 pick-and-place trajectory. The photoelectric sensors are ideal position triggers, not optical ray sensors with noise, latency or real hardware I/O.
 - This is a single-package recirculating conveyor demonstration, not a validated PLC-controlled production line or safety-rated system.
+
+ 
+Python sensor example:
+
+```python
+production_start()
+while True:
+    status = production_status()
+    if status["opticalPickup"]:
+        log("Package " + str(status["activePackageId"]) + " reached pickup")
+        break
+    await wait(0.1)
+
+# Run the robot's validated pick-and-place sequence here.
+production_complete("A")
+log("Sorted package to bin A")
+```
