@@ -15,6 +15,8 @@ export type PythonRobotBridge = {
   cancelNavigation: () => void
   readNavigationStatus: () => string
   readForceTorqueStatus: () => string
+  readSafetyStatus: () => string
+  emergencyStop: () => void
 }
 
 type WorkerMessage = { type: string; text?: string; message?: string; name?: string; args?: unknown[] }
@@ -34,6 +36,7 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
     yolo: bridge.readYoloDetections(),
     navigation: bridge.readNavigationStatus(),
     forceTorque: bridge.readForceTorqueStatus(),
+    safety: bridge.readSafetyStatus(),
   })
 
   return await new Promise<void>((resolve, reject) => {
@@ -68,6 +71,7 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
             case 'drive': bridge.drive(Number(args[0]), Number(args[1])); break
             case 'navigateTo': bridge.navigateTo(Number(args[0]), Number(args[1])); break
             case 'cancelNavigation': bridge.cancelNavigation(); break
+            case 'emergencyStop': bridge.emergencyStop(); break
           }
         } catch (error) {
           bridge.log('Bridge error: ' + (error instanceof Error ? error.message : String(error)))
