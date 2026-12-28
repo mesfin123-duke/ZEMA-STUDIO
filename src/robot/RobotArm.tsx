@@ -1,128 +1,88 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
-import { useLoader } from '@react-three/fiber'
-import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js'
+import { calculateUR5 } from './ur5Kinematics'
 
 type Props = { joints: number[]; gripperOpen?: boolean }
 
-const MODEL_URLS = [
-  '/models/ur5-cb3/Base.dae',
-  '/models/ur5-cb3/Shoulder.dae',
-  '/models/ur5-cb3/UpperArm.dae',
-  '/models/ur5-cb3/Forearm.dae',
-  '/models/ur5-cb3/Wrist1.dae',
-  '/models/ur5-cb3/Wrist2.dae',
-  '/models/ur5-cb3/Wrist3.dae',
-]
-
-const URDF_TO_SCENE = new THREE.Matrix4().makeRotationX(-Math.PI / 2)
-const SCENE_TO_URDF = URDF_TO_SCENE.clone().transpose()
-
-function scenePosition(x: number, y: number, z: number): [number, number, number] {
-  return [x, z, -y]
-}
-
-function sceneAxis(x: number, y: number, z: number) {
-  return new THREE.Vector3(x, z, -y).normalize()
-}
-
-// URDF fixed-axis roll/pitch/yaw, converted from Z-up robot coordinates
-// into the Y-up Three.js scene coordinates.
-function sceneRpy(roll: number, pitch: number, yaw: number) {
-  const sourceRotation = new THREE.Matrix4().makeRotationFromEuler(
-    new THREE.Euler(roll, pitch, yaw, 'XYZ'),
-  )
-  const converted = URDF_TO_SCENE.clone().multiply(sourceRotation).multiply(SCENE_TO_URDF)
-  return new THREE.Quaternion().setFromRotationMatrix(converted)
-}
-
-function Joint({ xyz, rpy = [0, 0, 0], axis, angle, children }: {
-  xyz: [number, number, number]
-  rpy?: [number, number, number]
-  axis: [number, number, number]
-  angle: number
-  children: ReactNode
+function Link({ start, end, radius, color }: {
+  start: THREE.Vector3
+  end: THREE.Vector3
+  radius: number
+  color: string
 }) {
-  const originRotation = useMemo(() => sceneRpy(...rpy), [rpy[0], rpy[1], rpy[2]])
-  const jointRotation = useMemo(
-    () => new THREE.Quaternion().setFromAxisAngle(sceneAxis(...axis), angle),
-    [axis[0], axis[1], axis[2], angle],
-  )
-  return <group position={scenePosition(...xyz)} quaternion={originRotation}>
-    <group quaternion={jointRotation}>{children}</group>
-  </group>
+  const pose = useMemo(() => {
+    const delta = end.clone().sub(start)
+    return {
+      position: start.clone().add(end).multiplyScalar(0.5),
+      length: Math.max(delta.length(), 0.001),
+      quaternion: new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0), delta.normalize(),
+      ),
+    }
+  }, [start.x,start.y,start.z,end.x,end.y,end.z])
+  return <mesh position={pose.position} quaternion={pose.quaternion} castShadow receiveShadow>
+    <cylinderGeometry args={[radius, radius, pose.length, 32]} />
+    <meshStandardMaterial color={color} metalness={0.62} roughness={0.3} />
+  </mesh>
 }
 
-function Gripper({ open }: { open: boolean }) {
-  const gap = open ? 0.075 : 0.035
-  return <group>
-    {/* Tool adapter and mounting plate, dimensions in metres. */}
-    <mesh position={[0, 0, 0.018]} castShadow receiveShadow>
-      <cylinderGeometry args={[0.032, 0.032, 0.012, 40]} />
-      <meshStandardMaterial color="#303b45" metalness={0.78} roughness={0.27} />
+function Joint({ position, radius = 0.075 }: { position: THREE.Vector3; radius?: number }) {
+  return <mesh position={position} castShadow receiveShadow>
+    <sphereGeometry args={[radius, 28, 20]} />
+    <meshStandardMaterial color="#aebbc4" metalness={0.72} roughness={0.26} />
+  </mesh>
+}
+
+function Gripper({ position, quaternion, open }: {
+  position: THREE.Vector3
+  quaternion: THREE.Quaternion
+  open: boolean
+}) {
+  const gap = open ? 0.052 : 0.026
+  return <group position={position} quaternion={quaternion}>
+    <mesh position={[0,0,0.025]} castShadow>
+      <cylinderGeometry args={[0.052,0.06,0.07,36]} />
+      <meshStandardMaterial color="#344957" metalness={0.7} roughness={0.28}/>
     </mesh>
-    <mesh position={[0, 0, 0.035]} castShadow>
-      <boxGeometry args={[0.11, 0.076, 0.036]} />
-      <meshStandardMaterial color="#354957" metalness={0.68} roughness={0.3} />
+    <mesh position={[0,0,0.075]} castShadow>
+      <boxGeometry args={[0.12,0.10,0.035]}/>
+      <meshStandardMaterial color="#16a995" metalness={0.5} roughness={0.3}/>
     </mesh>
-    <mesh position={[0, 0, 0.049]} castShadow>
-      <boxGeometry args={[0.066, 0.056, 0.006]} />
-      <meshStandardMaterial color="#16a995" metalness={0.5} roughness={0.32} />
-    </mesh>
-    {[-1, 1].map(side => (
-      <group key={side} position={[side * gap, 0, -0.025]}>
-        <mesh position={[0, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.016, 0.036, 0.09]} />
-          <meshStandardMaterial color="#aeb9c2" metalness={0.68} roughness={0.3} />
-        </mesh>
-        <mesh position={[-side * 0.006, 0, -0.027]} castShadow>
-          <boxGeometry args={[0.008, 0.032, 0.036]} />
-          <meshStandardMaterial color="#263746" roughness={0.55} />
-        </mesh>
-        <mesh position={[-side * 0.007, 0, -0.078]}>
-          <boxGeometry args={[0.008, 0.032, 0.036]} />
-          <meshStandardMaterial color="#16b7a5" roughness={0.65} />
-        </mesh>
-      </group>
-    ))}
+    {[-1,1].map(side=><group key={side} position={[side*gap,0,0.13]}>
+      <mesh position={[0,0,0.055]} castShadow>
+        <boxGeometry args={[0.018,0.025,0.12]}/>
+        <meshStandardMaterial color="#c1cbd2" metalness={0.65} roughness={0.3}/>
+      </mesh>
+      <mesh position={[0,0,0.112]} castShadow>
+        <boxGeometry args={[0.012,0.03,0.025]}/>
+        <meshStandardMaterial color="#253746" roughness={0.55}/>
+      </mesh>
+    </group>)}
   </group>
 }
 
 export default function RobotArm({ joints, gripperOpen = true }: Props) {
-  const colladas = useLoader(ColladaLoader, MODEL_URLS)
-  const [base, shoulder, upperArm, forearm, wrist1, wrist2, wrist3] = useMemo(
-    () => colladas.map(model => model.scene.clone(true)),
-    [colladas],
-  )
-  const q = Array.from({ length: 6 }, (_, i) =>
-    THREE.MathUtils.degToRad(joints[i] ?? 0),
-  )
-
+  const model = useMemo(() => calculateUR5(joints), [joints])
+  const p = model.jointOrigins
+  const tool = p[6]
   return <group>
-    {/* The imported CAD links use the URDF link frames. The DAE loader
-        normalizes each Z-up asset; joint origins below are the UR5 URDF values. */}
-    <primitive object={base} />
-    <Joint xyz={[0, 0, 0.089159]} axis={[0, 0, 1]} angle={q[0]}>
-      <primitive object={shoulder} />
-      <Joint xyz={[0, 0.13585, 0]} rpy={[0, Math.PI / 2, 0]} axis={[0, 1, 0]} angle={q[1]}>
-        <primitive object={upperArm} />
-        <Joint xyz={[0, -0.1197, 0.425]} axis={[0, 1, 0]} angle={q[2]}>
-          <primitive object={forearm} />
-          <Joint xyz={[0, 0, 0.39225]} rpy={[0, Math.PI / 2, 0]} axis={[0, 1, 0]} angle={q[3]}>
-            <primitive object={wrist1} />
-            <Joint xyz={[0, 0.093, 0]} axis={[0, 0, 1]} angle={q[4]}>
-              <primitive object={wrist2} />
-              <Joint xyz={[0, 0, 0.09465]} axis={[0, 1, 0]} angle={q[5]}>
-                <primitive object={wrist3} />
-                {/* UR5 tool0/ee frame: 82.3 mm along wrist-3 Y, then 90° yaw. */}
-                <Joint xyz={[0, 0.0823, 0]} rpy={[0, 0, Math.PI / 2]} axis={[0, 0, 1]} angle={0}>
-                  <Gripper open={gripperOpen} />
-                </Joint>
-              </Joint>
-            </Joint>
-          </Joint>
-        </Joint>
-      </Joint>
-    </Joint>
+    {/* Visible, responsive UR5 CB3 kinematic envelope. Link dimensions follow
+        the original CB3 DH specification; the model is not manufacturer CAD. */}
+    <mesh position={[0,0.045,0]} castShadow receiveShadow>
+      <cylinderGeometry args={[0.16,0.18,0.09,48]}/>
+      <meshStandardMaterial color="#263b49" metalness={0.68} roughness={0.3}/>
+    </mesh>
+    <mesh position={[0,0.12,0]} castShadow>
+      <cylinderGeometry args={[0.115,0.13,0.07,40]}/>
+      <meshStandardMaterial color="#aab7c0" metalness={0.72} roughness={0.27}/>
+    </mesh>
+    <Link start={p[0].clone().setY(0.14)} end={p[1]} radius={0.105} color="#aebbc4"/>
+    <Link start={p[1]} end={p[2]} radius={0.085} color="#16a995"/>
+    <Link start={p[2]} end={p[3]} radius={0.067} color="#b7c2ca"/>
+    <Link start={p[3]} end={p[4]} radius={0.058} color="#8799a5"/>
+    <Link start={p[4]} end={p[5]} radius={0.052} color="#b8c3ca"/>
+    <Link start={p[5]} end={p[6]} radius={0.046} color="#8799a5"/>
+    {p.slice(1).map((point,i)=><Joint key={i} position={point} radius={i===0?0.09:i===1?0.075:0.055}/>)}
+    <Gripper position={tool} quaternion={model.toolQuaternion} open={gripperOpen}/>
   </group>
 }
