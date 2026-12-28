@@ -44,8 +44,8 @@ function MobileRobot({ pose }: { pose: MobilePose }) {
   </group>
 }
 
-export default function RobotModel({ kind, joints, mobilePose = { x: 0, z: 0, heading: 0 } }: { kind: RobotKind; joints: number[]; mobilePose?: MobilePose }) {
+export default function RobotModel({ kind, joints, mobilePose = { x: 0, z: 0, heading: 0 }, gripperOpen = true }: { kind: RobotKind; joints: number[]; mobilePose?: MobilePose; gripperOpen?: boolean }) {
   if (kind === 'planar2r') return <Planar2R joints={joints}/>
   if (kind === 'mobile') return <MobileRobot pose={mobilePose}/>
-  return <RobotArm joints={joints}/>
+  return <RobotArm joints={joints} gripperOpen={gripperOpen}/>
 }
