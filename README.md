@@ -255,3 +255,14 @@ else:
 ## Python runtime isolation
 
 Python programs run in a dedicated classic Web Worker with Pyodide. The Stop action terminates that worker, including CPU-bound loops that do not yield, and the next run creates a fresh worker/runtime. Robot commands and logs are forwarded to the main application thread; sensor and navigation reads use periodically refreshed snapshots. A command being sent to the application is not proof that a physical robot executed it. This remains browser simulation, not a certified emergency stop for connected hardware.
+
+
+## Phase 2.2 — joint-space trajectory planning
+
+- Added a reusable six-axis joint-space planner using quintic time scaling (zero velocity and acceleration at the start and end of the move).
+- Trajectory duration is selected from per-joint velocity and acceleration constraints. Default UR5 simulation limits are 90°/s for the first three axes, 120°/s for the wrist axes, and 180–240°/s² acceleration.
+- Targets are validated for finite values, dimensions, and configured joint bounds before a trajectory starts. Invalid targets are rejected rather than silently clamped.
+- Added trajectory progress, duration, pause, resume, and cancel controls in the UR5 inspector.
+- Python `move_joints([...])` now queues a planned trajectory for the built-in six-axis UR5. Planar and mobile robot commands retain their existing command path.
+- If MuJoCo UR5 physics is running, the trajectory provides a changing position reference to the existing torque-limited MuJoCo servos; it does not bypass the dynamics solver.
+- Limitations: the default limits are simulation configuration values, not certified UR controller limits. This phase plans in joint space only; it does not perform Cartesian path planning, self-collision checking, singularity analysis, payload compensation, or hardware execution. Imported URDF and Planar 2R trajectories are not yet enabled.
