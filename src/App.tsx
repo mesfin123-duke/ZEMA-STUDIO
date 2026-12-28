@@ -105,6 +105,7 @@ export default function App() {
             nav.expandedNodes = replacement.expandedNodes
           } else {
             nav.status = 'blocked'
+            command = { left: 0, right: 0 }
             wheelCommand.current = { left: 0, right: 0 }
             setNavigationInfo(info => ({ ...info, status: 'blocked' }))
           }
