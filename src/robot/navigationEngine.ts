@@ -1,4 +1,4 @@
-import { COLLISION_OBSTACLES, COLLISION_WORLD, MOBILE_COLLISION_RADIUS } from './collisionEngine'
+import { COLLISION_OBSTACLES, COLLISION_WORLD, MOBILE_COLLISION_RADIUS, type CollisionObstacle } from './collisionEngine'
 import { MOBILE_ROBOT, type MobilePose, type WheelCommand } from './mobileDrive'
 
 export type NavigationPoint = { x: number; z: number }
@@ -30,13 +30,14 @@ function toCell(point: NavigationPoint) {
   }
 }
 function key(col: number, row: number, cols: number) { return row * cols + col }
-function isFree(col: number, row: number, cols: number, rows: number): boolean {
+
+function isFree(col: number, row: number, cols: number, rows: number, obstacles: CollisionObstacle[]): boolean {
   if (col < 0 || row < 0 || col >= cols || row >= rows) return false
   const p = cellCenter(col, row)
   const margin = MOBILE_COLLISION_RADIUS + CLEARANCE
   if (p.x - margin < COLLISION_WORLD.minX || p.x + margin > COLLISION_WORLD.maxX ||
       p.z - margin < COLLISION_WORLD.minZ || p.z + margin > COLLISION_WORLD.maxZ) return false
-  return !COLLISION_OBSTACLES.some(box =>
+  return !obstacles.some(box =>
     Math.abs(p.x - box.x) < box.width / 2 + margin &&
     Math.abs(p.z - box.z) < box.depth / 2 + margin)
 }
@@ -45,11 +46,16 @@ function heuristic(ax: number, az: number, bx: number, bz: number) {
   return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz)
 }
 
-/** A* on an 8-connected occupancy grid. Obstacles are inflated by the robot footprint. */
-export function planNavigationPath(start: NavigationPoint, goal: NavigationPoint): NavigationPlan | null {
+/** A* plans against static geometry plus the moving-obstacle snapshot supplied by the caller. */
+export function planNavigationPath(
+  start: NavigationPoint,
+  goal: NavigationPoint,
+  dynamicObstacles: CollisionObstacle[] = [],
+): NavigationPlan | null {
+  const obstacles = [...COLLISION_OBSTACLES, ...dynamicObstacles]
   const { cols, rows } = dimensions()
   const s = toCell(start), g = toCell(goal)
-  if (!isFree(s.col, s.row, cols, rows) || !isFree(g.col, g.row, cols, rows)) return null
+  if (!isFree(s.col, s.row, cols, rows, obstacles) || !isFree(g.col, g.row, cols, rows, obstacles)) return null
   const startKey = key(s.col, s.row, cols), goalKey = key(g.col, g.row, cols)
   const open = new Set<number>([startKey])
   const cameFrom = new Map<number, number>()
@@ -75,9 +81,9 @@ export function planNavigationPath(start: NavigationPoint, goal: NavigationPoint
     const cx = current % cols, cz = Math.floor(current / cols)
     for (const [dx, dz, cost] of DIRECTIONS) {
       const nx = cx + dx, nz = cz + dz
-      if (!isFree(nx, nz, cols, rows)) continue
+      if (!isFree(nx, nz, cols, rows, obstacles)) continue
       if (dx !== 0 && dz !== 0 &&
-          (!isFree(cx + dx, cz, cols, rows) || !isFree(cx, cz + dz, cols, rows))) continue
+          (!isFree(cx + dx, cz, cols, rows, obstacles) || !isFree(cx, cz + dz, cols, rows, obstacles))) continue
       const neighbor = key(nx, nz, cols)
       const tentative = (gScore.get(current) ?? Infinity) + cost
       if (tentative >= (gScore.get(neighbor) ?? Infinity)) continue
@@ -89,13 +95,21 @@ export function planNavigationPath(start: NavigationPoint, goal: NavigationPoint
   }
   return null
 }
+
+/** Returns true when a remaining route waypoint enters a dynamic obstacle's inflated footprint. */
+export function pathIntersectsObstacles(path: NavigationPoint[], fromIndex: number, obstacles: CollisionObstacle[]): boolean {
+  const margin = MOBILE_COLLISION_RADIUS + CLEARANCE
+  return path.slice(Math.max(0, fromIndex)).some(point => obstacles.some(box =>
+    Math.abs(point.x - box.x) < box.width / 2 + margin &&
+    Math.abs(point.z - box.z) < box.depth / 2 + margin))
+}
+
 function wrapAngle(angle: number) {
   while (angle > Math.PI) angle -= Math.PI * 2
   while (angle < -Math.PI) angle += Math.PI * 2
   return angle
 }
 
-/** Pure-pursuit-style waypoint tracking converted to differential wheel angular speeds. */
 export function computeNavigationCommand(
   pose: MobilePose,
   path: NavigationPoint[],
