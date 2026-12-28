@@ -97,6 +97,29 @@ npm run build
 
 The kinematics implementation uses a standard DH parameterization for the UR5. The displayed UR5 CB3 is a detailed procedural visualization driven by the standard DH model, not an official Universal Robots CAD model. Joint ranges are configured as +/-360 degrees for interactive visualization; controller-specific restrictions and cable routing are not yet modeled. The playback motion is a visual demonstration, not a planned or dynamically validated trajectory. Position-only IK is available for the built-in UR5; tool orientation, UR5 arm collision checking, rigid-body dynamics, and MuJoCo execution are not yet implemented.
 
+## Phase 1.8.2 — virtual sensor engine
+
+- Added a deterministic 2D ray-casting sensor module that queries the same static obstacle boxes and world boundary used by collision detection.
+- The built-in differential-drive robot now has a 36-beam, 360-degree virtual LiDAR with a 4 m maximum range. Beam returns are shown as teal rays in the 3D viewport.
+- Added a forward ultrasonic-style sensor with a 2 m maximum range and a five-ray, 30-degree field of view.
+- The inspector displays the front ultrasonic distance and nearest LiDAR return. Readings refresh with the mobile simulation step.
+- Python APIs (select Differential Drive first): `lidar_scan()` returns 36 distances in metres, starting at the robot's forward direction and proceeding clockwise; `ultrasonic_read()` returns the nearest front-cone distance in metres.
+- These are ideal geometric raycasts against 2D axis-aligned obstacle footprints and the rectangular world boundary. They do not model sensor noise, material reflectivity, beam divergence, occlusion by 3D geometry, or hardware timing. The sensors are currently attached to the built-in differential-drive robot only.
+
+Python example:
+
+```python
+ranges = lidar_scan()
+front = ultrasonic_read()
+log("Front distance: " + str(round(front, 2)) + " m")
+log("Nearest LiDAR return: " + str(round(min(ranges), 2)) + " m")
+if front < 0.5:
+    drive(0.0, 0.0)
+    log("Obstacle detected — stopping")
+else:
+    drive(2.0, 2.0)
+```
+
 ## Phase 1.8.1 — mobile robot collision detection
 
 - Added a reusable collision engine in src/robot/collisionEngine.ts with circle-versus-axis-aligned-box footprint tests and a bounded rectangular world.
