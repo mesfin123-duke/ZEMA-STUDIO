@@ -56,7 +56,7 @@ export default function App() {
   const [graspObjectPosition, setGraspObjectPosition] = useState<[number, number, number]>([0, 0.035, 0.42])
   const graspTelemetryRef = useRef({toolForce:[0,0,0] as [number,number,number],toolTorque:[0,0,0] as [number,number,number],leftPadForce:0,rightPadForce:0,graspQuality:0,graspStatus:'NO_CONTACT' as 'NO_CONTACT'|'SINGLE_CONTACT'|'UNBALANCED'|'STABLE_GRASP',graspStableSeconds:0})
   const handleGraspTelemetry = useCallback((value: typeof graspTelemetryRef.current) => { graspTelemetryRef.current = value }, [])
-  const safetyTelemetryRef = useRef({safetyState:'NORMAL' as 'NORMAL'|'PROTECTIVE_STOP'|'EMERGENCY_STOP',safetyReason:'',peakJointSpeed:0,peakJointTorque:0,toolForceMagnitude:0,toolTorqueMagnitude:0,selfCollisionCount:0,environmentCollisionCount:0,objectCollisionCount:0,intendedGraspContacts:0,collisionEvents:[] as Array<{kind:string;geomA:string;geomB:string;penetration:number}>})
+  const safetyTelemetryRef = useRef({safetyState:'NORMAL' as 'NORMAL'|'PROTECTIVE_STOP'|'EMERGENCY_STOP',safetyReason:'',peakJointSpeed:0,peakJointTorque:0,toolForceMagnitude:0,toolTorqueMagnitude:0,selfCollisionCount:0,environmentCollisionCount:0,workcellCollisionCount:0,objectCollisionCount:0,intendedGraspContacts:0,collisionEvents:[] as Array<{kind:string;geomA:string;geomB:string;penetration:number}>})
   const handleSafetyTelemetry = useCallback((value: typeof safetyTelemetryRef.current) => { safetyTelemetryRef.current = value }, [])
   const [mobilePose, setMobilePose] = useState<MobilePose>(resetMobilePose)
   const [physicsRunning, setPhysicsRunning] = useState(false)
