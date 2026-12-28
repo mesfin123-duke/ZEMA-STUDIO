@@ -48,7 +48,7 @@ self.onmessage = async event => {
     runtime.globals.set("zemaNavigationStatus", () => snapshot.navigation);
     runtime.globals.set("zemaForceTorqueStatus", () => snapshot.forceTorque);
     runtime.globals.set("zemaSafetyStatus", () => snapshot.safety || "{}");
-    runtime.globals.set("zemaProductionStatus", () => JSON.stringify(snapshot.production || {}));
+    runtime.globals.set("zemaProductionStatus", () => typeof snapshot.production === "string" ? snapshot.production : JSON.stringify(snapshot.production || {}));
     runtime.globals.set("zemaEmergencyStop", () => command("emergencyStop"));
     runtime.globals.set("zemaConveyorStart", () => command("conveyorStart"));
     runtime.globals.set("zemaConveyorStop", () => command("conveyorStop"));
