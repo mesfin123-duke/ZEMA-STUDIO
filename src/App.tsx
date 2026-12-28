@@ -121,14 +121,14 @@ export default function App() {
     }
   }
   const fk = useMemo(() => calculateUR5(joints), [joints])
-  const update = (i: number, v: number) => setJoints(old => {
+  const update = (i: number, v: number) => { if (robotKind === 'mobile' && navigationRef.current.status === 'navigating') cancelNavigation(); setJoints(old => {
     undoStack.current.push([...old])
     if (undoStack.current.length > 80) undoStack.current.shift()
     redoStack.current = []
     const next = old.map((x, j) => i === j ? v : x)
     if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 }
     return next
-  })
+  }) }
   const undo = () => {
     const previous = undoStack.current.pop()
     if (!previous) return
@@ -174,7 +174,7 @@ export default function App() {
     setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)
   }
   const position = fk.endEffector
-  const chooseRobot = (kind: RobotKind) => { setMobilePose(resetMobilePose()); wheelCommand.current = { left: 0, right: 0 }; setModel(null); setRobotKind(kind); setRunning(false); setJoints(kind === 'ur5' ? initial : [0, 0]); setPythonCode(kind === 'mobile' ? 'drive(3.0, 3.0)\\nawait wait(2)\\ndrive(0.0, 0.0)\\nlog(odometry())' : kind === 'planar2r' ? 'move_joints([45, -30])\\nlog("Planar arm command sent")' : 'move_joints([0, -90, -90, -90, 90, 0])\\nlog("UR5 command sent")'); setTab('joints'); setImportError('') }
+  const chooseRobot = (kind: RobotKind) => { cancelNavigation(); setMobilePose(resetMobilePose()); wheelCommand.current = { left: 0, right: 0 }; setModel(null); setRobotKind(kind); setRunning(false); setJoints(kind === 'ur5' ? initial : [0, 0]); setPythonCode(kind === 'mobile' ? 'drive(3.0, 3.0)\\nawait wait(2)\\ndrive(0.0, 0.0)\\nlog(odometry())' : kind === 'planar2r' ? 'move_joints([45, -30])\\nlog("Planar arm command sent")' : 'move_joints([0, -90, -90, -90, 90, 0])\\nlog("UR5 command sent")'); setTab('joints'); setImportError('') }
   const startNavigation = (x: number, z: number) => {
     if (robotKind !== 'mobile' || model) return false
     const goal = { x: Number(x), z: Number(z) }
@@ -248,11 +248,11 @@ export default function App() {
         <small className="eyebrow">INSPECTOR</small><h2>{model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential Drive'}</h2>
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
         <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
-        <section><h3>AUTONOMOUS NAVIGATION</h3><p>Status <b className={navigationInfo.status === 'navigating' ? 'good' : navigationInfo.status === 'blocked' || navigationInfo.status === 'no_path' ? 'pending' : ''}>{navigationInfo.status.toUpperCase()}</b></p><p>Goal <b>{navigationInfo.goal ? navigationInfo.goal.x.toFixed(2) + ', ' + navigationInfo.goal.z.toFixed(2) + ' m' : '—'}</b></p><p>Distance <b>{navigationInfo.status === 'idle' ? '—' : navigationInfo.distance.toFixed(2) + ' m'}</b></p><p>Path / A* nodes <b>{navigationInfo.pathPoints} / {navigationInfo.expandedNodes}</b></p><div className="navigation-actions"><button className="secondary" onClick={() => startNavigation(1.1, 1.0)} disabled={robotKind !== 'mobile' || !!model}>Demo goal</button><button className="secondary" onClick={cancelNavigation} disabled={navigationInfo.status === 'idle'}>Stop navigation</button></div></section>
+        <section><h3>AUTONOMOUS NAVIGATION</h3><p>Status <b className={navigationInfo.status === 'navigating' ? 'good' : navigationInfo.status === 'blocked' || navigationInfo.status === 'no_path' ? 'pending' : ''}>{navigationInfo.status.toUpperCase()}</b></p><p>Goal <b>{navigationInfo.goal ? navigationInfo.goal.x.toFixed(2) + ', ' + navigationInfo.goal.z.toFixed(2) + ' m' : '—'}</b></p><p>Distance <b>{navigationInfo.status === 'idle' ? '—' : navigationInfo.distance.toFixed(2) + ' m'}</b></p><p>Path / A* nodes <b>{navigationInfo.pathPoints} / {navigationInfo.expandedNodes}</b></p><div className="navigation-actions"><button className="secondary" onClick={() => startNavigation(-0.2, 1.0)} disabled={robotKind !== 'mobile' || !!model}>Demo goal</button><button className="secondary" onClick={cancelNavigation} disabled={navigationInfo.status === 'idle'}>Stop navigation</button></div></section>
         <section><h3>COLLISION STATUS</h3><p>Mobile collision model <b>{robotKind === 'mobile' && !model ? 'Active · circle vs AABB' : 'Mobile robot only'}</b></p><p>Contact <b className={collisionMessage.startsWith('Collision:') ? 'pending' : 'good'}>{robotKind === 'mobile' && !model ? collisionMessage : '—'}</b></p></section>
         <section><h3>ROBOT CONFIGURATION</h3><p>Robot type <b>{model ? 'URDF' : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Degrees of freedom <b>{activeNames.length} {robotKind === 'mobile' ? 'wheel inputs' : 'joints'}</b></p><p>Kinematics <b className="good">{model ? 'URDF joints' : robotKind === 'ur5' ? 'Active · DH' : 'Visual model active'}</b></p><p>Physics <b className="pending">Not connected</b></p></section>
         <section><h3>JOINT SUMMARY</h3>{activeNames.map((n, i) => <p key={n}>J{i + 1} <small>{n}</small><b>{(joints[i] ?? 0).toFixed(1)}°</b></p>)}</section>
-        <button className="reset" onClick={() => { undoStack.current.push([...joints]); redoStack.current = []; setJoints(model ? model.joints.map(() => 0) : robotKind === 'ur5' ? initial : [0, 0]); setMobilePose(resetMobilePose()); setCollisionMessage('No collision'); wheelCommand.current = { left: 0, right: 0 }; setRunning(false) }}><RotateCcw/> Reset robot pose</button>
+        <button className="reset" onClick={() => { cancelNavigation(); undoStack.current.push([...joints]); redoStack.current = []; setJoints(model ? model.joints.map(() => 0) : robotKind === 'ur5' ? initial : [0, 0]); setMobilePose(resetMobilePose()); setCollisionMessage('No collision'); wheelCommand.current = { left: 0, right: 0 }; setRunning(false) }}><RotateCcw/> Reset robot pose</button>
         <div className="note"><Activity/><span><b>{model ? 'URDF model loaded' : 'Forward kinematics enabled'}</b><small>{model ? 'Primitive link geometry and revolute/continuous joints are supported. External mesh files and prismatic joints are not yet implemented.' : 'Joint angles are evaluated with the UR5 standard DH parameter set. The rendered UR5 CB3 is a procedural visual model, not official manufacturer CAD geometry.'}</small></span></div>{importError && <div className="import-message">{importError}</div>}
       </aside>
     </div>
