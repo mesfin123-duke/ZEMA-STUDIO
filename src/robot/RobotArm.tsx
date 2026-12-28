@@ -15,8 +15,8 @@ const MAT = {
   warning: '#e7a34a',
 }
 
-function RoundedLink({ start, end, radius, endRadius = radius, color = MAT.shell }: {
-  start: THREE.Vector3; end: THREE.Vector3; radius: number; endRadius?: number; color?: string
+function RoundedLink({ start, end, length, radius, endRadius = radius, color = MAT.shell }: {
+  start: THREE.Vector3; end: THREE.Vector3; length: number; radius: number; endRadius?: number; color?: string
 }) {
   const pose = useMemo(() => {
     const delta = end.clone().sub(start)
@@ -28,7 +28,7 @@ function RoundedLink({ start, end, radius, endRadius = radius, color = MAT.shell
     }
   }, [start.x,start.y,start.z,end.x,end.y,end.z])
   const geometry = useMemo(() => {
-    const half = Math.max(0.01, pose.length * 0.5)
+    const half = Math.max(0.01, length * 0.5)
     const r = Math.min(radius, half * 0.72)
     const re = Math.min(endRadius, half * 0.72)
     const profile = [
@@ -40,9 +40,24 @@ function RoundedLink({ start, end, radius, endRadius = radius, color = MAT.shell
       new THREE.Vector2(0, half),
     ]
     return new THREE.LatheGeometry(profile, 40)
-  }, [pose.length, radius, endRadius])
+  }, [length, radius, endRadius])
   return <mesh geometry={geometry} position={pose.position} quaternion={pose.quaternion} castShadow receiveShadow>
     <meshStandardMaterial color={color} metalness={0.42} roughness={0.34}/>
+  </mesh>
+}
+
+function CableSegment({ start, end }: { start: THREE.Vector3; end: THREE.Vector3 }) {
+  const pose = useMemo(() => {
+    const delta = end.clone().sub(start)
+    return {
+      position: start.clone().add(end).multiplyScalar(0.5),
+      length: Math.max(delta.length(), 0.001),
+      quaternion: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), delta.normalize()),
+    }
+  }, [start.x,start.y,start.z,end.x,end.y,end.z])
+  return <mesh position={pose.position} quaternion={pose.quaternion} scale={[1,pose.length,1]} castShadow>
+    <cylinderGeometry args={[0.009,0.009,1,10]}/>
+    <meshStandardMaterial color={MAT.rubber} roughness={0.82}/>
   </mesh>
 }
 
@@ -127,11 +142,6 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
     const offset = (point: THREE.Vector3, amount: number) => point.clone().add(new THREE.Vector3(0.035,0.018,0.018))
     return [offset(p[1],0),offset(p[2],0),offset(p[3],0),offset(p[4],0),offset(p[5],0)]
   }, [p])
-  const cableGeometry = useMemo(() => {
-    const curve = new THREE.CatmullRomCurve3(cablePoints)
-    return new THREE.TubeGeometry(curve, 72, 0.009, 8, false)
-  }, [cablePoints])
-
   return <group>
     {/* Fixed mounting plate and rotating base pedestal */}
     <mesh position={[0,0.018,0]} castShadow receiveShadow>
@@ -161,21 +171,19 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
     </group>)}
 
     {/* Precision cast housings and tapered arm shells */}
-    <RoundedLink start={p[0]} end={p[1]} radius={0.105} endRadius={0.092} color={MAT.shell}/>
-    <RoundedLink start={p[1]} end={p[2]} radius={0.084} endRadius={0.074} color={MAT.shellLight}/>
-    <RoundedLink start={p[2]} end={p[3]} radius={0.068} endRadius={0.058} color={MAT.shell}/>
-    <RoundedLink start={p[3]} end={p[4]} radius={0.057} endRadius={0.051} color={MAT.graphite2}/>
-    <RoundedLink start={p[4]} end={p[5]} radius={0.05} endRadius={0.045} color={MAT.shellLight}/>
-    <RoundedLink start={p[5]} end={p[6]} radius={0.044} endRadius={0.039} color={MAT.graphite2}/>
+    <RoundedLink start={p[0]} end={p[1]} length={0.089159} radius={0.105} endRadius={0.092} color={MAT.shell}/>
+    <RoundedLink start={p[1]} end={p[2]} length={0.425} radius={0.084} endRadius={0.074} color={MAT.shellLight}/>
+    <RoundedLink start={p[2]} end={p[3]} length={0.39225} radius={0.068} endRadius={0.058} color={MAT.shell}/>
+    <RoundedLink start={p[3]} end={p[4]} length={0.10915} radius={0.057} endRadius={0.051} color={MAT.graphite2}/>
+    <RoundedLink start={p[4]} end={p[5]} length={0.09465} radius={0.05} endRadius={0.045} color={MAT.shellLight}/>
+    <RoundedLink start={p[5]} end={p[6]} length={0.0823} radius={0.044} endRadius={0.039} color={MAT.graphite2}/>
 
     {/* Motor end caps and machined wrist collars */}
     {[p[2],p[3],p[4],p[5]].map((point,index)=><mesh key={index} position={point} castShadow>
       <sphereGeometry args={[0.043-index*0.004,28,20]}/>
       <meshStandardMaterial color={index%2?MAT.graphite:MAT.shell} metalness={0.72} roughness={0.28}/>
     </mesh>)}
-    <mesh geometry={cableGeometry} castShadow>
-      <meshStandardMaterial color={MAT.rubber} roughness={0.82}/>
-    </mesh>
+    {cablePoints.slice(0,-1).map((point,index)=><CableSegment key={index} start={point} end={cablePoints[index+1]}/>)}
     <Gripper position={model.endEffector} quaternion={model.toolQuaternion} open={gripperOpen}/>
     </group>
   </group>
