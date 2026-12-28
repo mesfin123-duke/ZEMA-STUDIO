@@ -348,7 +348,7 @@ export class ZemaMuJoCoUR5 {
         jointAngles:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
-        gripperOpening:50+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
+        gripperOpening:24+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
         gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, conveyorPackagePosition, conveyorRunning:this.conveyorRunning, conveyorSpeed:this.conveyorSpeed,
         opticalInfeed:this.opticalInfeed, opticalPickup:this.opticalPickup, opticalExit:this.opticalExit,
         productionAuto:this.productionAuto, packagesDetected:this.packagesDetected, packagesCompleted:this.packagesCompleted,
