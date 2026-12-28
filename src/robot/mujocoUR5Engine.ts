@@ -47,12 +47,12 @@ const UR5_CB3_MJCF = `
                   <geom name="tool_flange" type="cylinder" size="0.038 0.025" pos="0 0 0.04115" mass="0.25" rgba="0.85 0.57 0.20 1"/>
                   <body name="gripper_mount" pos="0 0 0.075">
                     <geom name="gripper_palm" type="box" size="0.055 0.038 0.018" mass="0.18" rgba="0.18 0.34 0.42 1"/>
-                    <body name="left_finger" pos="-0.045 0 -0.025">
+                    <body name="left_finger" pos="-0.035 0 -0.025">
                       <joint name="left_finger_slide" type="slide" axis="-1 0 0" range="0 0.04" damping="3" armature="0.01"/>
                       <geom name="left_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
                       <geom name="left_finger_pad" type="box" pos="0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
                     </body>
-                    <body name="right_finger" pos="0.045 0 -0.025">
+                    <body name="right_finger" pos="0.035 0 -0.025">
                       <joint name="right_finger_slide" type="slide" axis="1 0 0" range="0 0.04" damping="3" armature="0.01"/>
                       <geom name="right_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
                       <geom name="right_finger_pad" type="box" pos="-0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
@@ -136,7 +136,7 @@ export class ZemaMuJoCoUR5 {
         jointAngles:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
-        gripperOpening:Math.max(q[6] ?? 0,q[7] ?? 0)*1000,
+        gripperOpening:50+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
         gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition
       }
     }
