@@ -47,6 +47,8 @@ self.onmessage = async event => {
     runtime.globals.set("zemaYoloDetections", () => snapshot.yolo);
     runtime.globals.set("zemaNavigationStatus", () => snapshot.navigation);
     runtime.globals.set("zemaForceTorqueStatus", () => snapshot.forceTorque);
+    runtime.globals.set("zemaSafetyStatus", () => snapshot.safety || "{}");
+    runtime.globals.set("zemaEmergencyStop", () => command("emergencyStop"));
     await runtime.runPythonAsync(`
 def move_joints(angles):
     """Set all robot joints in degrees, or wheel inputs for mobile robot."""
@@ -100,6 +102,13 @@ def tool_wrench():
     """Return tool force (N) and torque (Nm) in the tool sensor frame."""
     import json
     return json.loads(zemaForceTorqueStatus())
+def safety_status():
+    """Return current UR5 simulation safety state and threshold telemetry."""
+    import json
+    return json.loads(zemaSafetyStatus())
+def emergency_stop():
+    """Latch the UR5 simulation emergency stop. Not a physical safety function."""
+    zemaEmergencyStop()
 `);
     if (stopped) throw new Error("Program stopped by user.");
     await runtime.runPythonAsync(message.code || "");
