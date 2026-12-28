@@ -51,7 +51,7 @@ Try the sample URDF: [planar-2r.urdf](https://zema-studio.onrender.com/examples/
   - `odometry()` returns estimated `x`, `z` position in metres and heading in radians for the mobile robot.
 - Python executes locally in the user's browser; the Python runtime is downloaded from jsDelivr on first use. An internet connection is required for the first launch.
 - Mobile drive uses a differential-drive kinematic model with configured wheel radius and track width. Odometry is integrated from commanded wheel speeds; it is an ideal estimate, not encoder-based or sensor-corrected.
-- A basic sample environment is rendered with a floor and static box obstacles. These objects are visual only: collision detection and obstacle avoidance are not implemented.
+- A sample indoor environment includes a floor and three static box obstacles. Phase 1.8.1 adds a 2D footprint collision engine for the differential-drive robot; obstacle avoidance and physical contact dynamics are not implemented yet.
 - Python control of imported URDF joints is not connected. Python is not isolated in a worker yet, so avoid infinite loops and untrusted code. MuJoCo physics and collision simulation remain future work.
 
 Example:
@@ -95,7 +95,16 @@ npm run build
 
 ## Current engineering scope
 
-The kinematics implementation uses a standard DH parameterization for the UR5. The displayed UR5 CB3 is a detailed procedural visualization driven by the standard DH model, not an official Universal Robots CAD model. Joint ranges are configured as +/-360 degrees for interactive visualization; controller-specific restrictions and cable routing are not yet modeled. The playback motion is a visual demonstration, not a planned or dynamically validated trajectory. Position-only IK is available for the built-in UR5; tool orientation, collision detection, dynamics, and MuJoCo execution are not yet implemented.
+The kinematics implementation uses a standard DH parameterization for the UR5. The displayed UR5 CB3 is a detailed procedural visualization driven by the standard DH model, not an official Universal Robots CAD model. Joint ranges are configured as +/-360 degrees for interactive visualization; controller-specific restrictions and cable routing are not yet modeled. The playback motion is a visual demonstration, not a planned or dynamically validated trajectory. Position-only IK is available for the built-in UR5; tool orientation, UR5 arm collision checking, rigid-body dynamics, and MuJoCo execution are not yet implemented.
+
+## Phase 1.8.1 — mobile robot collision detection
+
+- Added a reusable collision engine in src/robot/collisionEngine.ts with circle-versus-axis-aligned-box footprint tests and a bounded rectangular world.
+- The differential-drive robot is represented by a conservative circular footprint based on its rendered chassis dimensions.
+- Mobile motion is integrated in small time steps (up to 10 ms each); a proposed step that intersects an obstacle or leaves the world is rejected, preventing the robot from driving through the three sample obstacles or the floor boundary.
+- Collision status and the detected obstacle/boundary are shown in the viewport HUD and inspector. Resetting the robot clears the collision status.
+- The visible obstacle meshes and collision footprints share the same obstacle definitions to prevent visual/physics geometry drift.
+- Scope: this is deterministic 2D kinematic collision blocking for the built-in differential-drive robot, not a rigid-body physics solver. UR5/Planar 2R/URDF self-collision, contact forces, friction, and obstacle avoidance are not included.
 
 ## Phase 1.7 — mobile robot and project workflow
 
@@ -103,7 +112,7 @@ The kinematics implementation uses a standard DH parameterization for the UR5. T
 - Python `drive(left, right)` and `odometry()` APIs control and inspect the mobile robot.
 - The viewport includes a basic sample environment with a floor and static obstacle blocks.
 - Save/Open Project exports and restores the selected built-in robot, joint/control values, and mobile odometry state.
-- This phase does not include MuJoCo, rigid-body dynamics, contact forces, collision detection, ray-cast sensors, or path planning.
+- This phase did not include MuJoCo, rigid-body dynamics, contact forces, collision detection, ray-cast sensors, or path planning; collision detection is introduced in Phase 1.8.1.
 
 ## Roadmap
 
