@@ -13,6 +13,7 @@ import { integrateMobileWithCollisions } from './robot/collisionEngine'
 import { getDynamicObstacles, type DynamicObstacle } from './robot/dynamicObstacleEngine'
 import MobileCameraPanel from './robot/MobileCameraPanel'
 import type { CameraTrack } from './robot/cameraVisionEngine'
+import type { YoloDetection } from './robot/yoloEngine'
 import DynamicEnvironmentObjects from './robot/DynamicEnvironmentObjects'
 import EnvironmentObjects from './robot/EnvironmentObjects'
 import { DEFAULT_SENSOR_CONFIG, readUltrasonic, scanLidar, type LidarReading } from './robot/sensorEngine'
@@ -51,6 +52,8 @@ export default function App() {
   const [dynamicObstacles, setDynamicObstacles] = useState<DynamicObstacle[]>(() => getDynamicObstacles(0))
   const dynamicObstaclesRef = useRef<DynamicObstacle[]>(getDynamicObstacles(0))
   const [cameraTracks, setCameraTracks] = useState<CameraTrack[]>([])
+  const [yoloDetections, setYoloDetections] = useState<YoloDetection[]>([])
+  const handleYoloDetections = useCallback((detections: YoloDetection[]) => setYoloDetections(detections), [])
   const cameraTracksRef = useRef<CameraTrack[]>([])
   const handleCameraTracks = useCallback((tracks: CameraTrack[]) => {
     cameraTracksRef.current = tracks
@@ -290,9 +293,9 @@ export default function App() {
       </section>
       <aside className="right">
         <small className="eyebrow">INSPECTOR</small><h2>{model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential Drive'}</h2>
-        <MobileCameraPanel active={robotKind === 'mobile' && !model} pose={mobilePose} obstacles={dynamicObstacles} onTracks={handleCameraTracks}/>
+        <MobileCameraPanel active={robotKind === 'mobile' && !model} pose={mobilePose} obstacles={dynamicObstacles} onTracks={handleCameraTracks} onYoloDetections={handleYoloDetections}/>
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
-        <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Camera detections <b>{cameraTracks.filter(track => Date.now() - track.lastSeen < 700).length} tracked</b></p><p>Moving objects <b>{dynamicObstacles.length} simulated</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
+        <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Camera detections <b>{yoloDetections.length} YOLO · {cameraTracks.filter(track => Date.now() - track.lastSeen < 700).length} sim</b></p><p>Moving objects <b>{dynamicObstacles.length} simulated</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
         <section><h3>AUTONOMOUS NAVIGATION</h3><p>Replanning <b>Live · obstacle-aware</b></p><p>Status <b className={navigationInfo.status === 'navigating' ? 'good' : navigationInfo.status === 'blocked' || navigationInfo.status === 'no_path' ? 'pending' : ''}>{navigationInfo.status.toUpperCase()}</b></p><p>Goal <b>{navigationInfo.goal ? navigationInfo.goal.x.toFixed(2) + ', ' + navigationInfo.goal.z.toFixed(2) + ' m' : '—'}</b></p><p>Distance <b>{navigationInfo.status === 'idle' ? '—' : navigationInfo.distance.toFixed(2) + ' m'}</b></p><p>Path / A* nodes <b>{navigationInfo.pathPoints} / {navigationInfo.expandedNodes}</b></p><div className="navigation-actions"><button className="secondary" onClick={() => startNavigation(-0.2, 1.0)} disabled={robotKind !== 'mobile' || !!model}>Demo goal</button><button className="secondary" onClick={cancelNavigation} disabled={navigationInfo.status === 'idle'}>Stop navigation</button></div></section>
         <section><h3>COLLISION STATUS</h3><p>Mobile collision model <b>{robotKind === 'mobile' && !model ? 'Active · circle vs AABB' : 'Mobile robot only'}</b></p><p>Contact <b className={collisionMessage.startsWith('Collision:') ? 'pending' : 'good'}>{robotKind === 'mobile' && !model ? collisionMessage : '—'}</b></p></section>
         <section><h3>ROBOT CONFIGURATION</h3><p>Robot type <b>{model ? 'URDF' : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Degrees of freedom <b>{activeNames.length} {robotKind === 'mobile' ? 'wheel inputs' : 'joints'}</b></p><p>Kinematics <b className="good">{model ? 'URDF joints' : robotKind === 'ur5' ? 'Active · DH' : 'Visual model active'}</b></p><p>Physics <b className="pending">Not connected</b></p></section>
