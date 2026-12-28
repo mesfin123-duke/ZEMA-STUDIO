@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useLoader } from '@react-three/fiber'
-import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader'
+import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js'
 
 type Props = { joints: number[]; gripperOpen?: boolean }
 
