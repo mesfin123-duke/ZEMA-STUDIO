@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useLoader } from '@react-three/fiber'
 import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader'
@@ -41,7 +41,7 @@ function Joint({ xyz, rpy = [0, 0, 0], axis, angle, children }: {
   rpy?: [number, number, number]
   axis: [number, number, number]
   angle: number
-  children: React.ReactNode
+  children: ReactNode
 }) {
   const originRotation = useMemo(() => sceneRpy(...rpy), [rpy[0], rpy[1], rpy[2]])
   const jointRotation = useMemo(
