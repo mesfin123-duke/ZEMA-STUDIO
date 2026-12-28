@@ -79,7 +79,7 @@ function Gripper({ open }: { open: boolean }) {
           <boxGeometry args={[0.008, 0.032, 0.036]} />
           <meshStandardMaterial color="#263746" roughness={0.55} />
         </mesh>
-        <mesh position={[-side * 0.007, 0, -fingerLength + 0.012]}>
+        <mesh position={[-side * 0.007, 0, -0.078]}>
           <boxGeometry args={[0.008, 0.032, 0.036]} />
           <meshStandardMaterial color="#16b7a5" roughness={0.65} />
         </mesh>
