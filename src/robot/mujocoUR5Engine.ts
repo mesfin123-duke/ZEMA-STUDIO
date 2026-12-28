@@ -189,11 +189,22 @@ export class ZemaMuJoCoUR5 {
       this.data.ctrl[6]=this.gripperTarget
       this.data.ctrl[7]=this.gripperTarget
       this.mujoco.mj_step(this.model,this.data)
+      const packageState=this.data.qpos as Float64Array
+      if(packageState[this.conveyorPackageQposAdr]>0.12&&packageState[this.conveyorPackageQposAdr+2]<0.45){
+        packageState[this.conveyorPackageQposAdr]=-0.58
+        packageState[this.conveyorPackageQposAdr+1]=-0.72
+        packageState[this.conveyorPackageQposAdr+2]=0.245
+        packageState[this.conveyorPackageQposAdr+3]=1
+        packageState[this.conveyorPackageQposAdr+4]=0
+        packageState[this.conveyorPackageQposAdr+5]=0
+        packageState[this.conveyorPackageQposAdr+6]=0
+        for(let axis=0;axis<6;axis++)v[this.conveyorPackageDofAdr+axis]=0
+        this.mujoco.mj_forward(this.model,this.data)
+      }
       this.accumulator-=dt; count++
     }
     const q=this.data.qpos as Float64Array, v=this.data.qvel as Float64Array, f=this.data.actuator_force as Float64Array
-    // MJCF body order: world=0, robot hierarchy=1..10, grasp_test_object=11.
-    // MuJoCo is Z-up; convert the free body's world position to Three.js Y-up.
+    // Resolve free-body positions from named MuJoCo body/joint addresses; MuJoCo is Z-up.
     const xpos=this.data.xpos as Float64Array
     const sensor=this.data.sensordata as Float64Array
     const toolForce:[number,number,number]=[Number(sensor[0]??0),Number(sensor[1]??0),Number(sensor[2]??0)]
