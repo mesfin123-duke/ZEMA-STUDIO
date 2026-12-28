@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Grid, OrbitControls } from '@react-three/drei'
 import { Activity, Box, Code2, Cpu, Crosshair, FolderOpen, Gauge, Grid3X3, Layers3, Move3D, Play, RotateCcw, Save, Settings2, SlidersHorizontal, Square, Terminal, Undo2, Redo2 } from 'lucide-react'
@@ -11,6 +11,8 @@ import { UR5_CB3_SPEC } from './robot/ur5CB3'
 import { resetMobilePose, type MobilePose } from './robot/mobileDrive'
 import { integrateMobileWithCollisions } from './robot/collisionEngine'
 import { getDynamicObstacles, type DynamicObstacle } from './robot/dynamicObstacleEngine'
+import MobileCameraPanel from './robot/MobileCameraPanel'
+import type { CameraTrack } from './robot/cameraVisionEngine'
 import DynamicEnvironmentObjects from './robot/DynamicEnvironmentObjects'
 import EnvironmentObjects from './robot/EnvironmentObjects'
 import { DEFAULT_SENSOR_CONFIG, readUltrasonic, scanLidar, type LidarReading } from './robot/sensorEngine'
@@ -48,6 +50,18 @@ export default function App() {
   const [collisionMessage, setCollisionMessage] = useState('No collision')
   const [dynamicObstacles, setDynamicObstacles] = useState<DynamicObstacle[]>(() => getDynamicObstacles(0))
   const dynamicObstaclesRef = useRef<DynamicObstacle[]>(getDynamicObstacles(0))
+  const [cameraTracks, setCameraTracks] = useState<CameraTrack[]>([])
+  const cameraTracksRef = useRef<CameraTrack[]>([])
+  const handleCameraTracks = useCallback((tracks: CameraTrack[]) => {
+    cameraTracksRef.current = tracks
+    setCameraTracks(tracks)
+  }, [])
+  const getPlanningObstacles = (moving: DynamicObstacle[]) => {
+    const observed = cameraTracksRef.current
+      .filter(track => track.objectId.startsWith('moving-') && Date.now() - track.lastSeen < 700)
+      .map(track => ({ id: track.objectId, name: track.label, x: track.x, z: track.z, width: track.width, depth: track.depth }))
+    return moving.map(item => observed.find(track => track.id === item.id) ?? item)
+  }
   const simulationTimeRef = useRef(0)
   const lastReplanTimeRef = useRef(-1)
   const [lidarReadings, setLidarReadings] = useState<LidarReading[]>(() => scanLidar(resetMobilePose(), undefined, getDynamicObstacles(0)))
@@ -96,9 +110,10 @@ export default function App() {
       let command = wheelCommand.current
       if (navigationRef.current.status === 'navigating' && navigationRef.current.path.length) {
         const nav = navigationRef.current
-        if (pathIntersectsObstacles(nav.path, nav.waypointIndex, movingNow) && simulationTimeRef.current - lastReplanTimeRef.current > 0.45) {
+        const planningObstacles = getPlanningObstacles(movingNow)
+        if (pathIntersectsObstacles(nav.path, nav.waypointIndex, planningObstacles) && simulationTimeRef.current - lastReplanTimeRef.current > 0.45) {
           lastReplanTimeRef.current = simulationTimeRef.current
-          const replacement = nav.goal ? planNavigationPath(mobilePoseRef.current, nav.goal, movingNow) : null
+          const replacement = nav.goal ? planNavigationPath(mobilePoseRef.current, nav.goal, planningObstacles) : null
           if (replacement) {
             nav.path = replacement.path
             nav.waypointIndex = 0
@@ -207,7 +222,7 @@ export default function App() {
     if (robotKind !== 'mobile' || model) return false
     const goal = { x: Number(x), z: Number(z) }
     if (!Number.isFinite(goal.x) || !Number.isFinite(goal.z) || goal.x < -1.4 || goal.x > 1.4 || goal.z < -1.4 || goal.z > 1.4) return false
-    const plan = planNavigationPath(mobilePoseRef.current, goal, dynamicObstaclesRef.current)
+    const plan = planNavigationPath(mobilePoseRef.current, goal, getPlanningObstacles(dynamicObstaclesRef.current))
     wheelCommand.current = { left: 0, right: 0 }
     if (!plan) {
       navigationRef.current = { status: 'no_path', path: [], waypointIndex: 0, goal, expandedNodes: 0 }
@@ -240,6 +255,7 @@ export default function App() {
         readOdometry: () => ({ ...mobilePoseRef.current }),
         readLidar: () => scanLidar(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current).map(reading => reading.distance),
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
+        readCameraDetections: () => JSON.stringify(cameraTracksRef.current.filter(track => Date.now() - track.lastSeen < 700).map(track => ({ id: track.trackId, label: track.label, x: track.x, z: track.z, confidence: track.confidence, distance: track.distance, velocity_x: track.velocityX, velocity_z: track.velocityZ }))),
       })
       log('Program finished.')
     } catch (error) { log('Python error: ' + (error instanceof Error ? error.message : String(error))) }
@@ -274,8 +290,9 @@ export default function App() {
       </section>
       <aside className="right">
         <small className="eyebrow">INSPECTOR</small><h2>{model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential Drive'}</h2>
+        <MobileCameraPanel active={robotKind === 'mobile' && !model} pose={mobilePose} obstacles={dynamicObstacles} onTracks={handleCameraTracks}/>
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
-        <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Moving objects <b>{dynamicObstacles.length} tracked</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
+        <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Camera detections <b>{cameraTracks.filter(track => Date.now() - track.lastSeen < 700).length} tracked</b></p><p>Moving objects <b>{dynamicObstacles.length} simulated</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
         <section><h3>AUTONOMOUS NAVIGATION</h3><p>Replanning <b>Live · obstacle-aware</b></p><p>Status <b className={navigationInfo.status === 'navigating' ? 'good' : navigationInfo.status === 'blocked' || navigationInfo.status === 'no_path' ? 'pending' : ''}>{navigationInfo.status.toUpperCase()}</b></p><p>Goal <b>{navigationInfo.goal ? navigationInfo.goal.x.toFixed(2) + ', ' + navigationInfo.goal.z.toFixed(2) + ' m' : '—'}</b></p><p>Distance <b>{navigationInfo.status === 'idle' ? '—' : navigationInfo.distance.toFixed(2) + ' m'}</b></p><p>Path / A* nodes <b>{navigationInfo.pathPoints} / {navigationInfo.expandedNodes}</b></p><div className="navigation-actions"><button className="secondary" onClick={() => startNavigation(-0.2, 1.0)} disabled={robotKind !== 'mobile' || !!model}>Demo goal</button><button className="secondary" onClick={cancelNavigation} disabled={navigationInfo.status === 'idle'}>Stop navigation</button></div></section>
         <section><h3>COLLISION STATUS</h3><p>Mobile collision model <b>{robotKind === 'mobile' && !model ? 'Active · circle vs AABB' : 'Mobile robot only'}</b></p><p>Contact <b className={collisionMessage.startsWith('Collision:') ? 'pending' : 'good'}>{robotKind === 'mobile' && !model ? collisionMessage : '—'}</b></p></section>
         <section><h3>ROBOT CONFIGURATION</h3><p>Robot type <b>{model ? 'URDF' : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Degrees of freedom <b>{activeNames.length} {robotKind === 'mobile' ? 'wheel inputs' : 'joints'}</b></p><p>Kinematics <b className="good">{model ? 'URDF joints' : robotKind === 'ur5' ? 'Active · DH' : 'Visual model active'}</b></p><p>Physics <b className="pending">Not connected</b></p></section>
