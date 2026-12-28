@@ -68,12 +68,12 @@ const UR5_CB3_MJCF = `
         <!-- A1: d1=0.089159 m, alpha1=+90 degrees. -->
         <body name="shoulder_lift_link" pos="0 0 0.089159" quat="0.70710678 0.70710678 0 0">
           <joint name="shoulder_lift_joint" type="hinge" axis="0 0 1"/>
-          <geom name="shoulder_lift_geom" type="capsule" fromto="0 0 0 -0.2125 0 0" size="0.075" mass="3.7" rgba="0.82 0.85 0.87 1"/>
+          <geom name="shoulder_lift_geom" type="capsule" fromto="0 0 0 -0.425 0 0" size="0.075" mass="3.7" rgba="0.82 0.85 0.87 1"/>
           <geom name="shoulder_lift_tip_geom" type="sphere" pos="-0.425 0 0" size="0.078" mass="0.5" rgba="0.15 0.48 0.55 1"/>
           <!-- A2: a2=-0.425 m, alpha2=0. -->
           <body name="elbow_link" pos="-0.425 0 0">
             <joint name="elbow_joint" type="hinge" axis="0 0 1"/>
-            <geom name="elbow_geom" type="capsule" fromto="0 0 0 -0.196125 0 0" size="0.060" mass="2.6" rgba="0.82 0.85 0.87 1"/>
+            <geom name="elbow_geom" type="capsule" fromto="0 0 0 -0.39225 0 0" size="0.060" mass="2.6" rgba="0.82 0.85 0.87 1"/>
             <!-- A3: a3=-0.39225 m, alpha3=0. -->
             <body name="wrist_1_link" pos="-0.39225 0 0">
               <joint name="wrist_1_joint" type="hinge" axis="0 0 1"/>
