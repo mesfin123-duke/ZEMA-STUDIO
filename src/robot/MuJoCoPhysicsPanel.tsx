@@ -53,6 +53,7 @@ export default function MuJoCoPhysicsPanel({ active, wheelSpeeds, onPose, onRunn
       cancelled = true
       cancelAnimationFrame(frame)
       runningRef.current = false
+      setRunning(false)
       onRunningChange(false)
       engine?.dispose()
       engineRef.current = null
