@@ -13,6 +13,7 @@ type Props = {
   onConveyorRunningChange: (running: boolean) => void
   onConveyorSpeedChange: (speed: number) => void
   productionCommand: { id:number; action:'start'|'resume'|'complete'; destination:'A'|'B' } | null
+  onProductionAction: (action:'start'|'resume'|'complete',destination:'A'|'B') => void
   onGraspTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'toolForce' | 'toolTorque' | 'leftPadForce' | 'rightPadForce' | 'graspQuality' | 'graspStatus' | 'graspStableSeconds'>) => void
   onRunningChange: (running: boolean) => void
   onSafetyTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'safetyState' | 'safetyReason' | 'peakJointSpeed' | 'peakJointTorque' | 'toolForceMagnitude' | 'toolTorqueMagnitude' | 'selfCollisionCount' | 'environmentCollisionCount' | 'workcellCollisionCount' | 'objectCollisionCount' | 'intendedGraspContacts' | 'collisionEvents'>) => void
@@ -20,7 +21,7 @@ type Props = {
   onSafetyReset: () => void
 }
 
-export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onConveyorPackagePosition,conveyorRunning,conveyorSpeed,onConveyorRunningChange,onConveyorSpeedChange,productionCommand,onGraspTelemetry,onRunningChange,onSafetyTelemetry,emergencyStopRequest,onSafetyReset}:Props) {
+export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onConveyorPackagePosition,conveyorRunning,conveyorSpeed,onConveyorRunningChange,onConveyorSpeedChange,productionCommand,onProductionAction,onGraspTelemetry,onRunningChange,onSafetyTelemetry,emergencyStopRequest,onSafetyReset}:Props) {
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
@@ -50,11 +51,10 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
           const dt=previous?Math.min((now-previous)/1000,0.05):1/60
           engine.setTargets(targetRef.current)
           engine.setGripperOpening(gripperOpenRef.current?1:0)
-          engine.setConveyorRunning(conveyorRunningRef.current)
           engine.setConveyorSpeed(conveyorSpeedRef.current)
           const result=engine.step(dt)
           lastPhysicsOutputRef.current=result.joints
-          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);onConveyorPackagePosition(result.telemetry.conveyorPackagePosition);onGraspTelemetry({toolForce:result.telemetry.toolForce,toolTorque:result.telemetry.toolTorque,leftPadForce:result.telemetry.leftPadForce,rightPadForce:result.telemetry.rightPadForce,graspQuality:result.telemetry.graspQuality,graspStatus:result.telemetry.graspStatus,graspStableSeconds:result.telemetry.graspStableSeconds});onSafetyTelemetry({safetyState:result.telemetry.safetyState,safetyReason:result.telemetry.safetyReason,peakJointSpeed:result.telemetry.peakJointSpeed,peakJointTorque:result.telemetry.peakJointTorque,toolForceMagnitude:result.telemetry.toolForceMagnitude,toolTorqueMagnitude:result.telemetry.toolTorqueMagnitude,selfCollisionCount:result.telemetry.selfCollisionCount,environmentCollisionCount:result.telemetry.environmentCollisionCount,workcellCollisionCount:result.telemetry.workcellCollisionCount,objectCollisionCount:result.telemetry.objectCollisionCount,intendedGraspContacts:result.telemetry.intendedGraspContacts,collisionEvents:result.telemetry.collisionEvents});setTelemetry(result.telemetry)
+          onConveyorRunningChange(result.telemetry.conveyorRunning);onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);onConveyorPackagePosition(result.telemetry.conveyorPackagePosition);onGraspTelemetry({toolForce:result.telemetry.toolForce,toolTorque:result.telemetry.toolTorque,leftPadForce:result.telemetry.leftPadForce,rightPadForce:result.telemetry.rightPadForce,graspQuality:result.telemetry.graspQuality,graspStatus:result.telemetry.graspStatus,graspStableSeconds:result.telemetry.graspStableSeconds});onSafetyTelemetry({safetyState:result.telemetry.safetyState,safetyReason:result.telemetry.safetyReason,peakJointSpeed:result.telemetry.peakJointSpeed,peakJointTorque:result.telemetry.peakJointTorque,toolForceMagnitude:result.telemetry.toolForceMagnitude,toolTorqueMagnitude:result.telemetry.toolTorqueMagnitude,selfCollisionCount:result.telemetry.selfCollisionCount,environmentCollisionCount:result.telemetry.environmentCollisionCount,workcellCollisionCount:result.telemetry.workcellCollisionCount,objectCollisionCount:result.telemetry.objectCollisionCount,intendedGraspContacts:result.telemetry.intendedGraspContacts,collisionEvents:result.telemetry.collisionEvents});setTelemetry(result.telemetry)
         }
         previous=now;frame=requestAnimationFrame(animate)
       }
@@ -62,12 +62,14 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
     }).catch(reason=>{if(!cancelled){setError(reason instanceof Error?reason.message:String(reason));setStatus('MuJoCo failed to initialize')}})
     return ()=>{cancelled=true;cancelAnimationFrame(frame);runningRef.current=false;setRunning(false);onRunningChange(false);engine?.dispose();engineRef.current=null;onConveyorRunningChange(false)}
   },[active,onJoints,onObjectPosition,onConveyorPackagePosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry])
+  useEffect(()=>{engineRef.current?.setConveyorRunning(conveyorRunning)},[conveyorRunning])
   useEffect(()=>{
     if(!productionCommand||!engineRef.current)return
     if(productionCommand.action==='start')engineRef.current.startProduction()
     else if(productionCommand.action==='resume')engineRef.current.resumeProduction()
     else engineRef.current.completeProduction(productionCommand.destination)
-  },[productionCommand])
+    onConveyorRunningChange(true)
+  },[productionCommand,onConveyorRunningChange])
   useEffect(()=>{if(emergencyStopRequest&&engineRef.current){engineRef.current.emergencyStop();setStatus('EMERGENCY STOP LATCHED · drive commands disabled')}},[emergencyStopRequest,onRunningChange])
   const toggle=()=>{const next=!runningRef.current;if(!next)onConveyorRunningChange(false);runningRef.current=next;setRunning(next);onRunningChange(next);setStatus(next?'UR5 + gripper contact dynamics running':'Physics paused · conveyor stopped')}
   const reset=()=>{engineRef.current?.reset(targetRef.current);onConveyorRunningChange(false);setTelemetry(null);onSafetyReset();setStatus('Physics, conveyor and safety latch reset')}
@@ -80,10 +82,10 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
     <div style={{padding:9,marginBottom:10,border:'1px solid #385363',borderRadius:7,background:'#142632'}}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}><b style={{color:'#e3edf2'}}>INTELLIGENT PRODUCTION LINE</b><span style={{color:telemetry?.productionAuto?'#5ce0a2':'#8ca4b2'}}>{telemetry?.productionAuto?'AUTO MODE':'MANUAL MODE'}</span></div>
       <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>
-        <button className="run" onClick={()=>engineRef.current?.startProduction()} disabled={!running||!engineRef.current}>Auto start</button>
-        <button className="secondary" onClick={()=>engineRef.current?.resumeProduction()} disabled={!running||!engineRef.current}>Resume line</button>
-        <button className="secondary" onClick={()=>engineRef.current?.completeProduction('A')} disabled={!running||!telemetry?.opticalPickup}>Sort to A</button>
-        <button className="secondary" onClick={()=>engineRef.current?.completeProduction('B')} disabled={!running||!telemetry?.opticalPickup}>Sort to B</button>
+        <button className="run" onClick={()=>onProductionAction('start','A')} disabled={!running||!engineRef.current}>Auto start</button>
+        <button className="secondary" onClick={()=>onProductionAction('resume','A')} disabled={!running||!engineRef.current}>Resume line</button>
+        <button className="secondary" onClick={()=>onProductionAction('complete','A')} disabled={!running||!telemetry?.opticalPickup}>Sort to A</button>
+        <button className="secondary" onClick={()=>onProductionAction('complete','B')} disabled={!running||!telemetry?.opticalPickup}>Sort to B</button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:6,marginTop:9}}>
         {(['opticalInfeed','opticalPickup','opticalExit'] as const).map((key,index)=><div key={key} style={{padding:6,borderRadius:5,background:telemetry?.[key]?'#174b3b':'#20313d',color:telemetry?.[key]?'#75e5b6':'#a4b6c0',textAlign:'center'}}><b>{['INFEED','PICKUP','EXIT'][index]}</b><div>{telemetry?.[key]?'BEAM BLOCKED':'CLEAR'}</div></div>)}
