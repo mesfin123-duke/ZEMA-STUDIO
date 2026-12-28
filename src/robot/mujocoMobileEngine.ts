@@ -51,6 +51,7 @@ export class ZemaMuJoCoMobile {
   private disposed = false
   private targetLeft = 0
   private targetRight = 0
+  private accumulator = 0
   private readonly wheelRadius = 0.085
   private readonly halfTrack = 0.205
 
@@ -81,22 +82,17 @@ export class ZemaMuJoCoMobile {
 
   step(realDeltaSeconds: number): { pose: PhysicsPose; telemetry: PhysicsTelemetry } {
     if (this.disposed) throw new Error('MuJoCo simulation has been disposed.')
-    const dt = Math.max(0, Math.min(0.05, realDeltaSeconds))
-    const maxSteps = 30
-    let remaining = dt
+    this.accumulator += Math.max(0, Math.min(0.05, realDeltaSeconds))
+    const timestep = Number(this.model.opt.timestep)
     let steps = 0
-    while (remaining > 1e-8 && steps < maxSteps) {
-      const h = Math.min(remaining, Number(this.model.opt.timestep))
+    while (this.accumulator >= timestep && steps < 25) {
+      const qvel = this.data.qvel as Float64Array
       // Torque-limited wheel-speed servos. MuJoCo resolves inertia, gravity,
       // friction, ground contact and collisions for every integration step.
-      const qvel = this.data.qvel as Float64Array
-      const leftTorque = Math.max(-2, Math.min(2, 0.75 * (this.targetLeft - qvel[6])))
-      const rightTorque = Math.max(-2, Math.min(2, 0.75 * (this.targetRight - qvel[7])))
-      this.data.ctrl[0] = leftTorque
-      this.data.ctrl[1] = rightTorque
-      const substeps = Math.max(1, Math.round(h / Number(this.model.opt.timestep)))
-      for (let i = 0; i < substeps; i++) this.mujoco.mj_step(this.model, this.data)
-      remaining -= h
+      this.data.ctrl[0] = Math.max(-2, Math.min(2, 0.75 * (this.targetLeft - qvel[6])))
+      this.data.ctrl[1] = Math.max(-2, Math.min(2, 0.75 * (this.targetRight - qvel[7])))
+      this.mujoco.mj_step(this.model, this.data)
+      this.accumulator -= timestep
       steps++
     }
     const q = this.data.qpos as Float64Array
@@ -119,6 +115,7 @@ export class ZemaMuJoCoMobile {
     this.mujoco.mj_forward(this.model, this.data)
     this.targetLeft = 0
     this.targetRight = 0
+    this.accumulator = 0
   }
 
   dispose() {
