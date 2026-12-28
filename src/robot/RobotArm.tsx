@@ -139,8 +139,8 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
   const shoulderAxis = axes[1] ?? new THREE.Vector3(1,0,0)
   const elbowAxis = axes[2] ?? shoulderAxis
   const cablePoints = useMemo(() => {
-    const offset = (point: THREE.Vector3, amount: number) => point.clone().add(new THREE.Vector3(0.035,0.018,0.018))
-    return [offset(p[1],0),offset(p[2],0),offset(p[3],0),offset(p[4],0),offset(p[5],0)]
+    const offset = (point: THREE.Vector3) => point.clone().add(new THREE.Vector3(0.035,0.018,0.018))
+    return [offset(p[1]),offset(p[2]),offset(p[3]),offset(p[4]),offset(p[5])]
   }, [p])
   return <group>
     {/* Fixed mounting plate and rotating base pedestal */}
