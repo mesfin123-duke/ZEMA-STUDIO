@@ -1,3 +1,26 @@
+## Phase 1.8.3 — autonomous navigation engine
+
+- Added an A* planner on an 8-connected 5 cm occupancy grid for the built-in differential-drive robot.
+- The planner inflates the shared static obstacle footprints by the robot's conservative collision radius plus a clearance margin, and prevents diagonal corner cutting.
+- Added waypoint tracking that converts the planned route into left/right wheel angular-speed commands.
+- The planned route is drawn in amber in the 3D viewport. The inspector reports navigation state, goal, remaining distance, path points, and A* expanded-node count.
+- Python APIs (select Differential Drive first): `navigate_to(x, z)` plans and starts a goal in world metres; `navigation_status()` returns `idle`, `navigating`, `arrived`, `blocked`, or `no_path`; `cancel_navigation()` stops the active goal. Manual `drive(left, right)` cancels autonomous navigation.
+- A demo goal and Stop navigation controls are available in the inspector.
+- Scope: navigation plans against the current three static 2D obstacles and rectangular world boundary. It is a kinematic grid planner/controller, not SLAM, dynamic-obstacle avoidance, a global/local planner stack, or MuJoCo physics. Sensor noise, moving obstacles, recovery/replanning after a blocked state, and navigation for UR5/URDF models are not included.
+
+Python example (select Differential Drive first):
+
+```python
+log("Planning route...")
+if navigate_to(1.1, 1.0):
+    while navigation_status() == "navigating":
+        log("Navigation: " + navigation_status())
+        await wait(0.5)
+    log("Final state: " + navigation_status())
+else:
+    log("No safe path to that goal")
+```
+
 # ZEMA Studio
 
 A browser-based robotics engineering workspace built with React, TypeScript, Vite, Three.js and React Three Fiber.
