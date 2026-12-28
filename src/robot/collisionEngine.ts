@@ -9,7 +9,6 @@ export type CollisionObstacle = {
   depth: number
 }
 
-// Keep these footprints aligned with the visible environment meshes.
 export const COLLISION_OBSTACLES: CollisionObstacle[] = [
   { id: 'workbench-east', name: 'East workbench', x: 0.85, z: 0.65, width: 0.45, depth: 0.45 },
   { id: 'storage-west', name: 'West storage block', x: -0.9, z: -0.55, width: 0.6, depth: 0.35 },
@@ -29,15 +28,20 @@ function circleIntersectsAabb(x: number, z: number, radius: number, box: Collisi
   return dx * dx + dz * dz < radius * radius
 }
 
-function collisionAt(x: number, z: number): string | null {
+function collisionAt(x: number, z: number, dynamicObstacles: CollisionObstacle[]): string | null {
   const r = MOBILE_COLLISION_RADIUS
   if (x - r < COLLISION_WORLD.minX || x + r > COLLISION_WORLD.maxX || z - r < COLLISION_WORLD.minZ || z + r > COLLISION_WORLD.maxZ) return 'World boundary'
-  const obstacle = COLLISION_OBSTACLES.find(box => circleIntersectsAabb(x, z, r, box))
+  const obstacle = [...COLLISION_OBSTACLES, ...dynamicObstacles].find(box => circleIntersectsAabb(x, z, r, box))
   return obstacle?.name ?? null
 }
 
-/** Integrate wheel motion in small steps and reject any step that would penetrate an obstacle. */
-export function integrateMobileWithCollisions(pose: MobilePose, command: WheelCommand, dt: number): CollisionResult {
+/** Integrate in <=10 ms substeps and reject a step that intersects static or moving geometry. */
+export function integrateMobileWithCollisions(
+  pose: MobilePose,
+  command: WheelCommand,
+  dt: number,
+  dynamicObstacles: CollisionObstacle[] = [],
+): CollisionResult {
   const safeDt = Math.max(0, Math.min(dt, 0.05))
   const steps = Math.max(1, Math.ceil(safeDt / 0.01))
   const stepDt = safeDt / steps
@@ -45,7 +49,7 @@ export function integrateMobileWithCollisions(pose: MobilePose, command: WheelCo
   let collidedWith: string | null = null
   for (let i = 0; i < steps; i += 1) {
     const candidate = integrateDifferentialDrive(current, command, stepDt)
-    const obstacle = collisionAt(candidate.x, candidate.z)
+    const obstacle = collisionAt(candidate.x, candidate.z, dynamicObstacles)
     if (obstacle) { collidedWith = obstacle; break }
     current = candidate
   }
