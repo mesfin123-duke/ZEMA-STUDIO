@@ -1,3 +1,25 @@
+## Phase 1.8.6 — YOLO image-based object detection
+
+- Added ONNX Runtime Web and a browser-side YOLO inference engine. The inference input is the actual rendered virtual-camera canvas, resized with letterboxing and converted to an RGB NCHW tensor.
+- Load a YOLO detection model exported to ONNX using the **Load YOLO ONNX** control in the robot RGB camera panel. The inference loop runs against live camera frames and draws purple image-space bounding boxes with class labels and confidence scores. It supports common YOLO detection outputs: YOLOv8/YOLO11-style raw tensors, YOLOv5-style objectness tensors, and six-column post-NMS detections.
+- The default label map is the 80-class COCO label set. Models trained with custom class names require a matching label map to be added; class IDs otherwise display as `class-N`.
+- Python API: `yolo_detections()` returns the latest YOLO detections with class ID, label, confidence, and normalized image bounding box. Existing `camera_detections()` remains the separate simulator-geometry tracking API used for world position and obstacle tracking.
+- YOLO image boxes alone do not provide metric depth or world coordinates. Navigation continues to use the simulator's geometric obstacle tracks and collision model; YOLO detections are not silently treated as metric navigation obstacles.
+- Model weights are not bundled with the site. Users must load a compatible ONNX model file. The model runs locally in the browser through WebAssembly; speed depends on model size and device. This phase is real neural-network inference when a model is loaded, not a claim that a pretrained model is already included.
+
+Example (select Differential Drive and load a compatible ONNX model first):
+
+```python
+for detection in yolo_detections():
+    log(detection["label"] + " · " + str(round(detection["confidence"] * 100)) + "%")
+```
+
+Export a small Ultralytics detection model to ONNX (run locally where Ultralytics is installed):
+
+```bash
+yolo export model=yolo11n.pt format=onnx imgsz=640
+```
+
 ## Phase 1.8.5 — camera-based object detection and tracking
 
 - Added a robot-mounted virtual RGB camera panel for the built-in differential-drive robot. The camera follows the mobile robot pose and renders a live perspective view of the simulated workspace.
