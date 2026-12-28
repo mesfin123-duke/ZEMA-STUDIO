@@ -34,7 +34,7 @@ function originTransform(element: Element | null) {
 function materialFor(link: Element) {
   const materialName = link.querySelector('visual material')?.getAttribute('name')
   const color = materialName ? link.ownerDocument.querySelector(`material[name="${materialName}"] color`) : null
-  const rgbaRaw = color?.getAttribute('rgba')?.trim().split(/\\s+/).map(Number) ?? []
+  const rgbaRaw = color?.getAttribute('rgba')?.trim().split(/\s+/).map(Number) ?? []
   const rgba = rgbaRaw.length >= 3 && rgbaRaw.slice(0, 3).every(Number.isFinite) ? rgbaRaw : [0.68, 0.73, 0.79]
   return new THREE.MeshStandardMaterial({
     color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
@@ -45,7 +45,6 @@ function materialFor(link: Element) {
 
 function buildLinkVisuals(link: Element, unsupported: { meshes: number }) {
   const group = new THREE.Group()
-  group.rotation.x = -Math.PI / 2
   group.name = link.getAttribute('name') ?? 'link'
   const material = materialFor(link)
 
@@ -133,6 +132,7 @@ export function parseURDF(xml: string): LoadedURDF {
   }
 
   const group = new THREE.Group()
+  group.rotation.x = -Math.PI / 2
   group.name = robot.getAttribute('name') ?? 'Imported URDF'
   links.forEach((_, name) => {
     if (!childLinks.has(name)) {
