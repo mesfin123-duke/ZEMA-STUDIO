@@ -63,6 +63,8 @@ export default function App() {
   const productionCommandId = useRef(0)
   const sendProductionAction = useCallback((action:'start'|'resume'|'complete'|'finish',destination:'A'|'B'='A') => setProductionCommand({id:++productionCommandId.current,action,destination}),[])
 
+  const ur5PhysicsRunningRef=useRef(false)
+  const modelRef=useRef<LoadedURDF|null>(null)
   const [pickAndPlaceRunning,setPickAndPlaceRunning]=useState(false)
   const sequenceAbortRef=useRef<AbortController|null>(null)
   const trajectoryStatusRef=useRef('Idle')
@@ -79,7 +81,7 @@ export default function App() {
   },[appendProductionLog])
   const runPickAndPlace=useCallback(async(destination:'A'|'B')=>{
     if(sequenceAbortRef.current)return
-    if(!ur5PhysicsRunning||robotKind!=='ur5'||model){appendProductionLog('Start built-in UR5 MuJoCo physics first.');return}
+    if(!ur5PhysicsRunningRef.current||robotKind!=='ur5'||modelRef.current){appendProductionLog('Start built-in UR5 MuJoCo physics first.');return}
     if(!productionTelemetryRef.current.opticalPickup||productionTelemetryRef.current.activePackageId<=0){appendProductionLog('Waiting for a package at the pickup sensor.');return}
     if(safetyTelemetryRef.current.safetyState!=='NORMAL'){appendProductionLog('Sequence blocked by safety state '+safetyTelemetryRef.current.safetyState);return}
     const controller=new AbortController()
@@ -138,7 +140,7 @@ export default function App() {
       sequenceAbortRef.current=null
       setPickAndPlaceRunning(false)
     }
-  },[ur5PhysicsRunning,robotKind,model,appendProductionLog,conveyorPackagePosition,setTrajectoryRequest,setConveyorRunning,setGripperOpen,sendProductionAction])
+  },[robotKind,appendProductionLog,conveyorPackagePosition,setTrajectoryRequest,setConveyorRunning,setGripperOpen,sendProductionAction])
 
   const graspTelemetryRef = useRef({toolForce:[0,0,0] as [number,number,number],toolTorque:[0,0,0] as [number,number,number],leftPadForce:0,rightPadForce:0,graspQuality:0,graspStatus:'NO_CONTACT' as 'NO_CONTACT'|'SINGLE_CONTACT'|'UNBALANCED'|'STABLE_GRASP',graspStableSeconds:0})
   const handleGraspTelemetry = useCallback((value: typeof graspTelemetryRef.current) => { graspTelemetryRef.current = value }, [])
@@ -188,6 +190,8 @@ export default function App() {
   const [target, setTarget] = useState<[number, number, number]>(() => { const p = calculateUR5(initial).endEffector; return [p.x, p.y, p.z] })
   const [ikMessage, setIkMessage] = useState('Set a reachable XYZ target, then solve.')
   const [model, setModel] = useState<LoadedURDF | null>(null)
+  ur5PhysicsRunningRef.current=ur5PhysicsRunning
+  modelRef.current=model
   const [importError, setImportError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
   const projectInput = useRef<HTMLInputElement>(null)
