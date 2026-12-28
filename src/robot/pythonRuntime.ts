@@ -37,6 +37,8 @@ export type PythonRobotBridge = {
   wait: (seconds: number) => Promise<void>
   drive: (left: number, right: number) => void
   readOdometry: () => { x: number; z: number; heading: number }
+  readLidar: () => number[]
+  readUltrasonic: () => number
 }
 export async function runPythonProgram(code: string, bridge: PythonRobotBridge) {
   const pyodide = await loadRuntime()
@@ -48,6 +50,8 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge) 
   pyodide.globals.set('zemaWait', bridge.wait)
   pyodide.globals.set('zemaDrive', bridge.drive)
   pyodide.globals.set('zemaReadOdometry', bridge.readOdometry)
+  pyodide.globals.set('zemaLidarScan', bridge.readLidar)
+  pyodide.globals.set('zemaUltrasonicRead', bridge.readUltrasonic)
   await pyodide.runPythonAsync(`def move_joints(angles):
     """Set all robot joints in degrees."""
     zemaMoveJoints(angles)
@@ -68,6 +72,12 @@ def drive(left, right):
 def odometry():
     """Return estimated mobile robot x, z (metres) and heading (radians)."""
     return zemaReadOdometry()
+def lidar_scan():
+    """Return 36 LiDAR range readings in metres, starting forward and rotating clockwise."""
+    return list(zemaLidarScan())
+def ultrasonic_read():
+    """Return the front ultrasonic distance in metres (maximum 2 m)."""
+    return float(zemaUltrasonicRead())
 `)
   await pyodide.runPythonAsync(code)
 }
