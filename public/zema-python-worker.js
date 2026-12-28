@@ -49,6 +49,9 @@ self.onmessage = async event => {
     runtime.globals.set("zemaForceTorqueStatus", () => snapshot.forceTorque);
     runtime.globals.set("zemaSafetyStatus", () => snapshot.safety || "{}");
     runtime.globals.set("zemaEmergencyStop", () => command("emergencyStop"));
+    runtime.globals.set("zemaConveyorStart", () => command("conveyorStart"));
+    runtime.globals.set("zemaConveyorStop", () => command("conveyorStop"));
+    runtime.globals.set("zemaConveyorSetSpeed", speed => command("conveyorSetSpeed", [Number(speed)]));
     await runtime.runPythonAsync(`
 def move_joints(angles):
     """Set all robot joints in degrees, or wheel inputs for mobile robot."""
@@ -109,6 +112,15 @@ def safety_status():
 def emergency_stop():
     """Latch the UR5 simulation emergency stop. Not a physical safety function."""
     zemaEmergencyStop()
+def conveyor_start():
+    """Start the built-in UR5 workcell conveyor."""
+    zemaConveyorStart()
+def conveyor_stop():
+    """Stop the built-in UR5 workcell conveyor."""
+    zemaConveyorStop()
+def conveyor_set_speed(speed):
+    """Set conveyor speed in metres per second (0.02 to 0.30)."""
+    zemaConveyorSetSpeed(max(0.02, min(0.30, float(speed))))
 `);
     if (stopped) throw new Error("Program stopped by user.");
     await runtime.runPythonAsync(message.code || "");
