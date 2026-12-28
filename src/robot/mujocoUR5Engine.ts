@@ -95,13 +95,13 @@ const UR5_CB3_MJCF = `
                       <!-- Closed jaw centres at +/-12 mm; 40 mm slide opens each jaw outward. -->
                       <body name="left_finger" pos="-0.012 0 -0.064">
                         <joint name="left_finger_slide" type="slide" axis="-1 0 0" range="0 0.04" damping="3" armature="0.01"/>
-                        <geom name="left_finger_geom" type="box" size="0.009 0.016 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
+                        <geom name="left_finger_geom" type="box" size="0.009 0.016 0.0525" mass="0.09" rgba="0.72 0.78 0.82 1"/>
                         <geom name="left_finger_pad" type="box" pos="0.006 0 0.046" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
                         <site name="left_pad_site" pos="0.006 0 0.046" size="0.006"/>
                       </body>
                       <body name="right_finger" pos="0.012 0 -0.064">
                         <joint name="right_finger_slide" type="slide" axis="1 0 0" range="0 0.04" damping="3" armature="0.01"/>
-                        <geom name="right_finger_geom" type="box" size="0.009 0.016 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
+                        <geom name="right_finger_geom" type="box" size="0.009 0.016 0.0525" mass="0.09" rgba="0.72 0.78 0.82 1"/>
                         <geom name="right_finger_pad" type="box" pos="-0.006 0 0.046" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
                         <site name="right_pad_site" pos="-0.006 0 0.046" size="0.006"/>
                       </body>
