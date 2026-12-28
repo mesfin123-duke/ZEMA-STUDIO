@@ -218,6 +218,16 @@ else:
 - Save/Open Project exports and restores the selected built-in robot, joint/control values, and mobile odometry state.
 - This phase did not include MuJoCo, rigid-body dynamics, contact forces, collision detection, ray-cast sensors, or path planning; collision detection is introduced in Phase 1.8.1.
 
+## Phase 2.1 — UR5 CB3 MuJoCo dynamics (initial integration)
+
+- Adds a browser-side MuJoCo WebAssembly model for the built-in six-axis UR5 CB3.
+- Six revolute joints use torque-limited motor actuators and closed-loop position targets.
+- Includes gravity, approximate link masses/inertias, ground plane and MuJoCo contact solving.
+- The inspector exposes Start/Pause/Reset controls and joint-speed, motor-torque, contact and simulation-time telemetry.
+- The physics joint state is fed back into the existing Three.js UR5 visual model.
+
+**Scope and validation:** this is an approximate MJCF dynamics model built from the project's UR5 CB3 dimensional reference, not a manufacturer-validated URDF/MJCF model. Link frames, inertias, collision geometry, joint conventions and torque limits require validation against authoritative robot data. The UR5 integration is separate from the mobile-robot physics panel. Imported URDFs and Planar 2R remain outside this physics integration. Browser runtime testing is required; a successful production build alone does not validate WASM initialization or physical behaviour.
+
 ## Roadmap
 
 1. Validate FK against reference poses and UR5 controller conventions.
