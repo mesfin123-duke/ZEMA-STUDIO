@@ -45,6 +45,7 @@ function materialFor(link: Element) {
 
 function buildLinkVisuals(link: Element, unsupported: { meshes: number }) {
   const group = new THREE.Group()
+  group.rotation.x = -Math.PI / 2
   group.name = link.getAttribute('name') ?? 'link'
   const material = materialFor(link)
 
@@ -113,9 +114,6 @@ export function parseURDF(xml: string): LoadedURDF {
     if (type === 'revolute' || type === 'continuous') {
       joints.push({ name: jointName, type, axis, lower: type === 'continuous' ? -360 : lower, upper: type === 'continuous' ? 360 : upper, motion })
     }
-    if (type === 'prismatic') {
-      joints.push({ name: jointName, type, axis, lower: Number(limit?.getAttribute('lower') ?? -0.1), upper: Number(limit?.getAttribute('upper') ?? 0.1), motion })
-    }
     childLinks.add(child)
     return { parent, child, type, origin, motion }
   })
@@ -143,14 +141,13 @@ export function parseURDF(xml: string): LoadedURDF {
     }
   })
   if (!roots) throw new Error('Could not identify a root link. Check the URDF parent/child relationships.')
-  if (joints.length === 0) throw new Error('No movable revolute, continuous, or prismatic joints were found.')
+  if (joints.length === 0) throw new Error('No movable revolute or continuous joints were found.')
   return { group, joints, robotName: group.name, unsupportedMeshes: unsupported.meshes }
 }
 
 export function applyURDFJointValues(model: LoadedURDF, values: number[]) {
   model.joints.forEach((joint, index) => {
     const value = THREE.MathUtils.degToRad(values[index] ?? 0)
-    if (joint.type === 'prismatic') joint.motion.position.copy(joint.axis).multiplyScalar(THREE.MathUtils.degToRad(values[index] ?? 0))
-    else joint.motion.quaternion.setFromAxisAngle(joint.axis, value)
+    joint.motion.quaternion.setFromAxisAngle(joint.axis, value)
   })
 }
