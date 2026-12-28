@@ -27,6 +27,21 @@ import { computeNavigationCommand, pathIntersectsObstacles, planNavigationPath, 
 const initial = [0, -90, 0, -90, 0, 0]
 const names = ['Base rotation', 'Shoulder', 'Elbow', 'Wrist 1', 'Wrist 2', 'Wrist 3']
 const limits = UR5_CB3_SPEC.jointLimitsDegrees
+const ur5PythonExample = [
+  '# Start UR5 MuJoCo physics in the Inspector before running this program.',
+  '# The conveyor stops at the pickup sensor; Python awaits each completed pick-and-place.',
+  'production_start()',
+  'while True:',
+  '    state = production_status()',
+  '    if state.get("opticalPickup") and state.get("activePackageId", 0):',
+  '        await pick_and_place("A")',
+  '        await wait(0.5)',
+  '    elif safety_status().get("safetyState") != "NORMAL":',
+  '        log("Safety stop detected. Ending production loop.")',
+  '        break',
+  '    else:',
+  '        await wait(0.1)',
+].join('\\n')
 
 function Scene({ joints, model, target, robotKind, mobilePose, lidarReadings, navigationPath, dynamicObstacles, gripperOpen, graspObjectPosition, conveyorPackagePosition, conveyorRunning, conveyorSpeed }: { joints: number[]; model: LoadedURDF | null; target: [number, number, number]; robotKind: RobotKind; mobilePose: MobilePose; lidarReadings: LidarReading[]; navigationPath: NavigationPoint[]; dynamicObstacles: DynamicObstacle[]; gripperOpen: boolean; graspObjectPosition: [number, number, number]; conveyorPackagePosition: [number,number,number]; conveyorRunning: boolean; conveyorSpeed: number }) {
   return <>
@@ -181,7 +196,7 @@ export default function App() {
   const navigationRef = useRef<{ status: NavigationStatus; path: NavigationPoint[]; waypointIndex: number; goal: NavigationPoint | null; expandedNodes: number }>({ status: 'idle', path: [], waypointIndex: 0, goal: null, expandedNodes: 0 })
   const mobilePoseRef = useRef<MobilePose>(resetMobilePose())
   const wheelCommand = useRef({ left: 0, right: 0 })
-  const [pythonCode, setPythonCode] = useState('move_joints([0, -90, -90, -90, 90, 0])\nlog("UR5 command sent")')
+  const [pythonCode, setPythonCode] = useState(ur5PythonExample)
   const [pythonOutput, setPythonOutput] = useState('Python console ready. Run a program to control the selected robot.')
   const [pythonBusy, setPythonBusy] = useState(false)
   const pythonAbortRef = useRef<AbortController | null>(null)
@@ -331,7 +346,7 @@ export default function App() {
     setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)
   }
   const position = fk.endEffector
-  const chooseRobot = (kind: RobotKind) => { cancelNavigation(); setMobilePose(resetMobilePose()); wheelCommand.current = { left: 0, right: 0 }; setModel(null); setRobotKind(kind); setRunning(false); setGripperOpen(true); setJoints(kind === 'ur5' ? initial : [0, 0]); setPythonCode(kind === 'mobile' ? 'drive(3.0, 3.0)\\nawait wait(2)\\ndrive(0.0, 0.0)\\nlog(odometry())' : kind === 'planar2r' ? 'move_joints([45, -30])\\nlog("Planar arm command sent")' : 'move_joints([0, -90, -90, -90, 90, 0])\\nlog("UR5 command sent")'); setTab('joints'); setImportError('') }
+  const chooseRobot = (kind: RobotKind) => { cancelNavigation(); setMobilePose(resetMobilePose()); wheelCommand.current = { left: 0, right: 0 }; setModel(null); setRobotKind(kind); setRunning(false); setGripperOpen(true); setJoints(kind === 'ur5' ? initial : [0, 0]); setPythonCode(kind === 'mobile' ? 'drive(3.0, 3.0)\\nawait wait(2)\\ndrive(0.0, 0.0)\\nlog(odometry())' : kind === 'planar2r' ? 'move_joints([45, -30])\\nlog(\"Planar arm command sent\")' : ur5PythonExample); setTab('joints'); setImportError('') }
   const startNavigation = (x: number, z: number) => {
     if (robotKind !== 'mobile' || model) return false
     const goal = { x: Number(x), z: Number(z) }
@@ -408,7 +423,7 @@ export default function App() {
         emergencyStop: () => { setEmergencyStopRequest(true); log('Simulation emergency-stop request sent.'); },
         setConveyorRunning: (enabled) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};setConveyorRunning(enabled);log(enabled?'Conveyor started.':'Conveyor stopped.'); },
         setConveyorSpeed: (speed) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};const next=Math.max(0.02,Math.min(0.30,Number(speed)));setConveyorSpeed(next);log('Conveyor speed set to '+next.toFixed(2)+' m/s.'); },
-        runPickAndPlace: (destination) => { void runPickAndPlace(destination); },
+        runPickAndPlace: (destination) => runPickAndPlace(destination),
         cancelPickAndPlace,
         productionAction: (action,destination) => { if(robotKind!=='ur5'||model){log('Production-line controls require the built-in UR5 workcell.');return};sendProductionAction(action,destination);setConveyorRunning(true);log('Production-line command: '+action+(action==='complete'?' → bin '+destination:'')); },
         readOdometry: () => ({ ...mobilePoseRef.current }),
