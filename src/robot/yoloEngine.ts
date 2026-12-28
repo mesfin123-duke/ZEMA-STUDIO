@@ -93,7 +93,8 @@ export async function detectWithYolo(
   const second=shape[shape.length-2] ?? 0
   const rows=shape.length===3?shape[1]:second
   const cols=shape.length===3?shape[2]:last
-  const channelFirst=shape.length===3 && second>last
+  // YOLOv8/YOLO11 commonly exports [1, 4+classes, candidates] (e.g. [1,84,8400]); YOLOv5 and post-NMS outputs are row-major [1,candidates,channels].
+  const channelFirst=shape.length===3 && second<last
   const count=channelFirst?cols:rows
   const channels=channelFirst?rows:cols
   const at=(row:number,col:number)=>channelFirst?values[col*count+row]:values[row*channels+col]
