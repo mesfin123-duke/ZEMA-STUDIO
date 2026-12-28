@@ -234,3 +234,19 @@ else:
 2. Add URDF import and accurate link geometry.
 3. Extend IK to tool orientation, joint-limit-aware optimization, and path planning.
 4. Integrate MuJoCo/WASM for dynamics and collision simulation.
+
+
+## Industrial engineering workspace — staged upgrade (December 2026)
+
+- Refined the workspace header with live simulation-mode identification, WebAssembly engine labeling, and an explicit notice that the product is not safety-certified.
+- Added an engineering-readiness inspector covering browser execution, dynamics availability, motion-validation status, hardware connectivity, and the simulation-only safety scope.
+- Improved keyboard focus visibility, disabled-control affordances, and responsive layouts for narrower screens.
+- This is an engineering-workspace foundation, not a claim of industrial certification. The current UR5 visual/dynamics model remains approximate; the parallel gripper is visual-only; Python execution is still on the browser main thread; robot-specific safety validation, validated trajectory limits, verified grasp/contact behaviour, and hardware interfaces remain subsequent implementation work.
+
+## Industrial upgrade sequence
+
+1. Isolate Python execution in a terminable Web Worker and make Stop deterministic.
+2. Add joint-space trajectory generation with explicit velocity/acceleration limits and limit checking.
+3. Couple tool geometry and grasp constraints to MuJoCo contact simulation.
+4. Add configurable safety envelopes, collision monitoring, fault states, and simulation emergency-stop behaviour.
+5. Add validated robot model imports, ROS 2 / PLC integration adapters, simulation logs, and engineering reports.
