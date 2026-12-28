@@ -259,6 +259,7 @@ export default function App() {
         readLidar: () => scanLidar(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current).map(reading => reading.distance),
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
         readCameraDetections: () => JSON.stringify(cameraTracksRef.current.filter(track => Date.now() - track.lastSeen < 700).map(track => ({ id: track.trackId, label: track.label, x: track.x, z: track.z, confidence: track.confidence, distance: track.distance, velocity_x: track.velocityX, velocity_z: track.velocityZ }))),
+        readYoloDetections: () => JSON.stringify(yoloDetections),
       })
       log('Program finished.')
     } catch (error) { log('Python error: ' + (error instanceof Error ? error.message : String(error))) }
