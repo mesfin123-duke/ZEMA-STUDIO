@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 
-// Standard Denavit-Hartenberg parameters for the UR5 (metres, radians).
-const D = [0.089159, 0, 0, 0.10915, 0.09465, 0.0823]
-const A = [0, -0.425, -0.39225, 0, 0, 0]
-const ALPHA = [Math.PI / 2, 0, 0, Math.PI / 2, -Math.PI / 2, 0]
+import { UR5_CB3_SPEC } from './ur5CB3'
+
+// Standard DH dimensions for the original-generation UR5 CB3.
+const { d: D, a: A, alpha: ALPHA } = UR5_CB3_SPEC.dh
 
 export type UR5Kinematics = {
   frames: THREE.Matrix4[]
