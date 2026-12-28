@@ -126,7 +126,7 @@ export class ZemaMuJoCoUR5 {
   private safetyLimits = { toolForce: 150, toolTorque: 25, jointTorque: 110, jointSpeed: 220, gripperForce: 32, contactPairs: 14 }
   private constructor(m: any, model: any, data: any, initial: number[]) {
     this.mujoco=m; this.model=model; this.data=data
-    const resolveGeomId=(name:string):number=>{const item=this.model.geom(name);const raw=item?.id;const id=Number(typeof raw==='function'?raw.call(item):raw);item?.delete?.();return Number.isFinite(id)?id:-1}
+    const resolveGeomId=(name:string):number=>Number(this.mujoco.mj_name2id(this.model,this.mujoco.mjtObj.mjOBJ_GEOM.value,name))
     for(const name of ROBOT_GEOM_NAMES){const id=resolveGeomId(name);if(id>=0)this.geomNames.set(id,name)}
     this.groundGeomId=resolveGeomId('ground')
     this.objectGeomId=resolveGeomId('grasp_test_object_geom')
