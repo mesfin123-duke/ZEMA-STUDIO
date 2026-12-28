@@ -4,6 +4,8 @@
  */
 let pyodide = null;
 let stopped = false;
+let nextRequestId = 0;
+const pendingCommands = new Map();
 let snapshot = {
   odometry: { x: 0, z: 0, heading: 0 },
   lidar: Array(36).fill(4),
@@ -15,6 +17,13 @@ let snapshot = {
 };
 function send(type, payload) { self.postMessage({ type, ...payload }); }
 function command(name, args = []) { send("command", { name, args }); }
+function requestCommand(name, args = []) {
+  const requestId = ++nextRequestId;
+  return new Promise((resolve, reject) => {
+    pendingCommands.set(requestId, { resolve, reject });
+    send("command", { name, args, requestId });
+  });
+}
 async function loadPython() {
   if (pyodide) return pyodide;
   importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js");
@@ -26,7 +35,20 @@ async function loadPython() {
 self.onmessage = async event => {
   const message = event.data || {};
   if (message.type === "snapshot") { snapshot = { ...snapshot, ...message.value }; return; }
-  if (message.type === "stop") { stopped = true; return; }
+  if (message.type === "commandResult") {
+    const pending = pendingCommands.get(message.requestId);
+    if (!pending) return;
+    pendingCommands.delete(message.requestId);
+    if (message.ok) pending.resolve();
+    else pending.reject(new Error(message.message || "Robot command failed."));
+    return;
+  }
+  if (message.type === "stop") {
+    stopped = true;
+    for (const pending of pendingCommands.values()) pending.reject(new Error("Program stopped by user."));
+    pendingCommands.clear();
+    return;
+  }
   if (message.type !== "run") return;
   stopped = false;
   try {
@@ -56,7 +78,7 @@ self.onmessage = async event => {
     runtime.globals.set("zemaProductionStart", () => command("productionStart"));
     runtime.globals.set("zemaProductionResume", () => command("productionResume"));
     runtime.globals.set("zemaProductionComplete", destination => command("productionComplete", [String(destination)]));
-    runtime.globals.set("zemaPickAndPlace", destination => command("pickAndPlace", [String(destination)]));
+    runtime.globals.set("zemaPickAndPlace", destination => requestCommand("pickAndPlace", [String(destination)]));
     runtime.globals.set("zemaCancelPickAndPlace", () => command("cancelPickAndPlace"));
     await runtime.runPythonAsync(`
 def move_joints(angles):
@@ -137,11 +159,11 @@ def production_start():
 def production_resume():
     """Resume conveyor after the robot has handled the package."""
     zemaProductionResume()
-def pick_and_place(destination="A"):
-    """Run the built-in UR5 pick, grasp, lift and place sequence to destination A or B."""
+async def pick_and_place(destination="A"):
+    """Run and wait for the built-in UR5 pick, grasp, lift and place sequence."""
     if str(destination).upper() not in ("A", "B"):
         raise ValueError("destination must be 'A' or 'B'")
-    zemaPickAndPlace(str(destination).upper())
+    await zemaPickAndPlace(str(destination).upper())
 def cancel_pick_and_place():
     """Cancel the active pick-and-place sequence and stop the conveyor."""
     zemaCancelPickAndPlace()
