@@ -2,6 +2,14 @@
 
 A browser-based robotics engineering workspace built with React, TypeScript, Vite, Three.js and React Three Fiber.
 
+## Phase 1.4 — UR5 position inverse kinematics
+
+- Set a target end-effector XYZ position in metres.
+- Solve joint angles using a damped-least-squares numerical Jacobian.
+- Shows the target marker in the 3D viewport and reports residual position error.
+- Position-only IK: tool orientation is not constrained.
+- Solver uses bounded joint updates and a finite iteration limit; reachability and collision-free motion are not guaranteed.
+
 ## Phase 1.3 — URDF import foundation
 
 - Import a local `.urdf` or `.xml` robot description from the workspace toolbar.
@@ -44,5 +52,5 @@ The kinematics implementation uses a standard DH parameterization for the UR5. T
 
 1. Validate FK against reference poses and UR5 controller conventions.
 2. Add URDF import and accurate link geometry.
-3. Add inverse kinematics and end-effector target controls.
+3. Extend IK to tool orientation, joint-limit-aware optimization, and path planning.
 4. Integrate MuJoCo/WASM for dynamics and collision simulation.
