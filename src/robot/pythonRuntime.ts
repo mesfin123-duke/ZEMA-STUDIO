@@ -20,12 +20,12 @@ export type PythonRobotBridge = {
   setConveyorRunning: (running: boolean) => void
   setConveyorSpeed: (speed: number) => void
   productionAction: (action:'start'|'resume'|'complete'|'finish', destination:'A'|'B') => void
-  runPickAndPlace: (destination:'A'|'B') => void
+  runPickAndPlace: (destination:'A'|'B') => Promise<void>
   cancelPickAndPlace: () => void
   readProductionStatus: () => string
 }
 
-type WorkerMessage = { type: string; text?: string; message?: string; name?: string; args?: unknown[] }
+type WorkerMessage = { type: string; text?: string; message?: string; name?: string; args?: unknown[]; requestId?: number }
 
 export async function runPythonProgram(code: string, bridge: PythonRobotBridge, signal?: AbortSignal) {
   if (signal?.aborted) throw new Error('Python program stopped by user.')
@@ -86,7 +86,15 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
             case 'productionResume': bridge.productionAction('resume','A'); break
             case 'productionComplete': bridge.productionAction('complete',String(args[0]).toUpperCase()==='B'?'B':'A'); break
             case 'productionFinish': bridge.productionAction('finish',String(args[0]).toUpperCase()==='B'?'B':'A'); break
-            case 'pickAndPlace': bridge.runPickAndPlace(String(args[0]).toUpperCase()==='B'?'B':'A'); break
+            case 'pickAndPlace': {
+              const destination = String(args[0]).toUpperCase()==='B'?'B':'A'
+              if (message.requestId === undefined) { void bridge.runPickAndPlace(destination); break }
+              void bridge.runPickAndPlace(destination).then(
+                () => worker.postMessage({ type: 'commandResult', requestId: message.requestId, ok: true }),
+                error => worker.postMessage({ type: 'commandResult', requestId: message.requestId, ok: false, message: error instanceof Error ? error.message : String(error) }),
+              )
+              break
+            }
             case 'cancelPickAndPlace': bridge.cancelPickAndPlace(); break
           }
         } catch (error) {
