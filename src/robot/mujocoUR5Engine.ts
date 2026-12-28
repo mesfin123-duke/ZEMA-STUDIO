@@ -90,7 +90,7 @@ const UR5_CB3_MJCF = `
                   <body name="tool_flange_link" pos="0 0 0.0823">
                     <geom name="tool_flange" type="cylinder" pos="0 0 0.012" size="0.038 0.012" mass="0.25" rgba="0.85 0.57 0.20 1"/>
                     <geom name="tool_adapter" type="cylinder" pos="0 0 0.044" size="0.044 0.009" mass="0.04" rgba="0.58 0.66 0.71 1"/>
-                    <body name="gripper_mount" pos="0 0 0.079">
+                    <body name="gripper_mount" pos="0 0 0.079" quat="0.70710678 0 0.70710678 0">
                       <geom name="gripper_palm" type="box" size="0.058 0.046 0.029" mass="0.18" rgba="0.18 0.34 0.42 1"/>
                       <geom name="gripper_cover" type="box" pos="0 0 0.032" size="0.043 0.034 0.006" mass="0.02" rgba="0.08 0.66 0.56 1"/>
                       <site name="tool_ft_site" pos="0 0 0.018" size="0.006" rgba="0.2 0.9 0.7 0.3"/>
