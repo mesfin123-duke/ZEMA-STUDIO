@@ -59,9 +59,87 @@ export default function App() {
   const [conveyorSpeed, setConveyorSpeed] = useState(0.12)
   const productionTelemetryRef = useRef({opticalInfeed:false,opticalPickup:false,opticalExit:false,productionAuto:false,packagesDetected:0,packagesCompleted:0,activePackageId:0,sortBinA:0,sortBinB:0,cycleTime:0,lastCycleTime:0,sortingDestination:'A' as 'A'|'B'})
   const handleProductionTelemetry = useCallback((value: typeof productionTelemetryRef.current) => { productionTelemetryRef.current = value },[])
-  const [productionCommand, setProductionCommand] = useState<{id:number;action:'start'|'resume'|'complete';destination:'A'|'B'}|null>(null)
+  const [productionCommand, setProductionCommand] = useState<{id:number;action:'start'|'resume'|'complete'|'finish';destination:'A'|'B'}|null>(null)
   const productionCommandId = useRef(0)
-  const sendProductionAction = useCallback((action:'start'|'resume'|'complete',destination:'A'|'B'='A') => setProductionCommand({id:++productionCommandId.current,action,destination}),[])
+  const sendProductionAction = useCallback((action:'start'|'resume'|'complete'|'finish',destination:'A'|'B'='A') => setProductionCommand({id:++productionCommandId.current,action,destination}),[])
+
+  const [pickAndPlaceRunning,setPickAndPlaceRunning]=useState(false)
+  const sequenceAbortRef=useRef<AbortController|null>(null)
+  const trajectoryStatusRef=useRef('Idle')
+  const jointsRef=useRef(joints)
+  jointsRef.current=joints
+  const trajectoryStatusCallback=useCallback((status:string)=>{trajectoryStatusRef.current=status},[])
+  const appendProductionLog=useCallback((message:string)=>setPythonOutput(old=>old+'\\n'+message),[])
+  const cancelPickAndPlace=useCallback(()=>{
+    sequenceAbortRef.current?.abort()
+    sequenceAbortRef.current=null
+    setPickAndPlaceRunning(false)
+    setConveyorRunning(false)
+    appendProductionLog('Pick-and-place cancelled; conveyor stopped.')
+  },[appendProductionLog])
+  const runPickAndPlace=useCallback(async(destination:'A'|'B')=>{
+    if(sequenceAbortRef.current)return
+    if(!ur5PhysicsRunning||robotKind!=='ur5'||model){appendProductionLog('Start built-in UR5 MuJoCo physics first.');return}
+    if(!productionTelemetryRef.current.opticalPickup||productionTelemetryRef.current.activePackageId<=0){appendProductionLog('Waiting for a package at the pickup sensor.');return}
+    if(safetyTelemetryRef.current.safetyState!=='NORMAL'){appendProductionLog('Sequence blocked by safety state '+safetyTelemetryRef.current.safetyState);return}
+    const controller=new AbortController()
+    sequenceAbortRef.current=controller
+    setPickAndPlaceRunning(true)
+    const signal=controller.signal
+    const pause=async(ms:number)=>{
+      const until=Date.now()+ms
+      while(Date.now()<until){
+        if(signal.aborted)throw new Error('Sequence cancelled')
+        if(safetyTelemetryRef.current.safetyState!=='NORMAL')throw new Error('Safety stop: '+safetyTelemetryRef.current.safetyState)
+        await new Promise(resolve=>window.setTimeout(resolve,50))
+      }
+    }
+    const moveTo=async(point:{x:number;y:number;z:number},label:string)=>{
+      if(signal.aborted)throw new Error('Sequence cancelled')
+      const ik=solveUR5PositionIK(point,jointsRef.current,{maxIterations:240,tolerance:0.012})
+      if(!ik.converged)throw new Error(label+' target unreachable; IK residual '+(ik.error*1000).toFixed(1)+' mm')
+      trajectoryStatusRef.current='Queued'
+      setTrajectoryRequest({id:++trajectoryRequestId.current,target:ik.joints})
+      const deadline=Date.now()+18000
+      while(['Queued','Running','Paused','Idle'].includes(trajectoryStatusRef.current)){
+        if(signal.aborted)throw new Error('Sequence cancelled')
+        if(safetyTelemetryRef.current.safetyState!=='NORMAL')throw new Error('Safety stop during '+label)
+        if(Date.now()>deadline)throw new Error('Trajectory timeout during '+label)
+        await new Promise(resolve=>window.setTimeout(resolve,60))
+      }
+      if(trajectoryStatusRef.current!=='Completed')throw new Error('Trajectory failed during '+label+': '+trajectoryStatusRef.current)
+      jointsRef.current=ik.joints
+    }
+    try{
+      setConveyorRunning(false)
+      const pkg=conveyorPackagePosition
+      appendProductionLog('Package '+productionTelemetryRef.current.activePackageId+' detected. Pick-and-place to destination '+destination+'.')
+      await moveTo({x:pkg[0],y:pkg[1]+0.19,z:pkg[2]},'approach')
+      await moveTo({x:pkg[0],y:pkg[1]+0.075,z:pkg[2]},'grasp')
+      setGripperOpen(false)
+      await pause(1200)
+      if(graspTelemetryRef.current.graspStatus!=='STABLE_GRASP')throw new Error('Bilateral grasp not confirmed ('+graspTelemetryRef.current.graspStatus+'). Adjust tool alignment before retrying.')
+      appendProductionLog('Stable bilateral finger contact confirmed.')
+      await moveTo({x:pkg[0],y:pkg[1]+0.27,z:pkg[2]},'lift')
+      const pad=destination==='A'?{x:0.55,z:0.45}:{x:0.55,z:-0.45}
+      await moveTo({x:pad.x,y:0.36,z:pad.z},'transfer')
+      await moveTo({x:pad.x,y:0.245,z:pad.z},'place')
+      setGripperOpen(true)
+      await pause(900)
+      sendProductionAction('finish',destination)
+      appendProductionLog('Package released at destination '+destination+'. Production count updated.')
+      await pause(250)
+      sendProductionAction('resume','A')
+    }catch(error){
+      setConveyorRunning(false)
+      setGripperOpen(true)
+      appendProductionLog('Sequence stopped: '+(error instanceof Error?error.message:String(error)))
+    }finally{
+      sequenceAbortRef.current=null
+      setPickAndPlaceRunning(false)
+    }
+  },[ur5PhysicsRunning,robotKind,model,appendProductionLog,conveyorPackagePosition,setTrajectoryRequest,setConveyorRunning,setGripperOpen,sendProductionAction])
+
   const graspTelemetryRef = useRef({toolForce:[0,0,0] as [number,number,number],toolTorque:[0,0,0] as [number,number,number],leftPadForce:0,rightPadForce:0,graspQuality:0,graspStatus:'NO_CONTACT' as 'NO_CONTACT'|'SINGLE_CONTACT'|'UNBALANCED'|'STABLE_GRASP',graspStableSeconds:0})
   const handleGraspTelemetry = useCallback((value: typeof graspTelemetryRef.current) => { graspTelemetryRef.current = value }, [])
   const safetyTelemetryRef = useRef({safetyState:'NORMAL' as 'NORMAL'|'PROTECTIVE_STOP'|'EMERGENCY_STOP',safetyReason:'',peakJointSpeed:0,peakJointTorque:0,toolForceMagnitude:0,toolTorqueMagnitude:0,selfCollisionCount:0,environmentCollisionCount:0,workcellCollisionCount:0,objectCollisionCount:0,intendedGraspContacts:0,collisionEvents:[] as Array<{kind:string;geomA:string;geomB:string;penetration:number}>})
@@ -308,7 +386,7 @@ export default function App() {
         emergencyStop: () => { setEmergencyStopRequest(true); log('Simulation emergency-stop request sent.'); },
         setConveyorRunning: (enabled) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};setConveyorRunning(enabled);log(enabled?'Conveyor started.':'Conveyor stopped.'); },
         setConveyorSpeed: (speed) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};const next=Math.max(0.02,Math.min(0.30,Number(speed)));setConveyorSpeed(next);log('Conveyor speed set to '+next.toFixed(2)+' m/s.'); },
-        productionAction: (action,destination) => { if(robotKind!=='ur5'||model){log('Production-line controls require the built-in UR5 workcell.');return};sendProductionAction(action,destination);setConveyorRunning(true);log('Production-line command: '+action+(action==='complete'?' → bin '+destination:'')); },
+        runPickAndPlace: (destination) => { void runPickAndPlace(destination); },\n        cancelPickAndPlace,\n        productionAction: (action,destination) => { if(robotKind!=='ur5'||model){log('Production-line controls require the built-in UR5 workcell.');return};sendProductionAction(action,destination);setConveyorRunning(true);log('Production-line command: '+action+(action==='complete'?' → bin '+destination:'')); },
         readOdometry: () => ({ ...mobilePoseRef.current }),
         readLidar: () => scanLidar(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current).map(reading => reading.distance),
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
@@ -351,8 +429,8 @@ export default function App() {
         <small className="eyebrow">INSPECTOR</small><h2>{model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential Drive'}</h2>
         <MobileCameraPanel active={robotKind === 'mobile' && !model} pose={mobilePose} obstacles={dynamicObstacles} onTracks={handleCameraTracks} onYoloDetections={handleYoloDetections}/>
         <MuJoCoPhysicsPanel active={robotKind === 'mobile' && !model} wheelSpeeds={[wheelCommand.current.left, wheelCommand.current.right]} onPose={handlePhysicsPose} onRunningChange={handlePhysicsRunning}/>
-        <TrajectoryPanel active={robotKind === 'ur5' && !model} joints={joints} request={trajectoryRequest} onJoints={setJoints}/>
-        <MuJoCoUR5PhysicsPanel active={robotKind === 'ur5' && !model} joints={joints} gripperOpen={gripperOpen} onJoints={handleUR5PhysicsJoints} onObjectPosition={handleGraspObjectPosition} onConveyorPackagePosition={handleConveyorPackagePosition} conveyorRunning={conveyorRunning} conveyorSpeed={conveyorSpeed} onConveyorRunningChange={setConveyorRunning} onConveyorSpeedChange={setConveyorSpeed} productionCommand={productionCommand} onProductionAction={sendProductionAction} onProductionTelemetry={handleProductionTelemetry} onGraspTelemetry={handleGraspTelemetry} onSafetyTelemetry={handleSafetyTelemetry} emergencyStopRequest={emergencyStopRequest} onSafetyReset={() => setEmergencyStopRequest(false)} onRunningChange={handleUR5PhysicsRunning}/>
+        <TrajectoryPanel active={robotKind === 'ur5' && !model} joints={joints} request={trajectoryRequest} onJoints={setJoints} onStatus={trajectoryStatusCallback}/>
+        <MuJoCoUR5PhysicsPanel active={robotKind === 'ur5' && !model} joints={joints} gripperOpen={gripperOpen} onJoints={handleUR5PhysicsJoints} onObjectPosition={handleGraspObjectPosition} onConveyorPackagePosition={handleConveyorPackagePosition} conveyorRunning={conveyorRunning} conveyorSpeed={conveyorSpeed} onConveyorRunningChange={setConveyorRunning} onConveyorSpeedChange={setConveyorSpeed} productionCommand={productionCommand} onProductionAction={sendProductionAction} onRunPickAndPlace={runPickAndPlace} onCancelPickAndPlace={cancelPickAndPlace} pickAndPlaceRunning={pickAndPlaceRunning} onProductionTelemetry={handleProductionTelemetry} onGraspTelemetry={handleGraspTelemetry} onSafetyTelemetry={handleSafetyTelemetry} emergencyStopRequest={emergencyStopRequest} onSafetyReset={() => setEmergencyStopRequest(false)} onRunningChange={handleUR5PhysicsRunning}/>
         {!model && robotKind === 'ur5' && <section><h3>PARALLEL GRIPPER</h3><p>State <b className={gripperOpen ? 'good' : ''}>{gripperOpen ? 'OPEN' : 'CLOSED'}</b></p><div style={{display:'flex',gap:7}}><button className="secondary" onClick={() => setGripperOpen(true)} disabled={gripperOpen}>Open gripper</button><button className="run" onClick={() => setGripperOpen(false)} disabled={!gripperOpen}>Close gripper</button></div><p style={{color:'#849aa8',lineHeight:1.45}}>Two-finger gripper attached to the tool flange. Open/close commands drive MuJoCo slide actuators when physics is running; the orange free-body block responds to finger and environment contacts. This is a simplified simulation, not a calibrated gripper.</p></section>}
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
         <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Camera detections <b>{yoloDetections.length} YOLO · {cameraTracks.filter(track => Date.now() - track.lastSeen < 700).length} sim</b></p><p>Moving objects <b>{dynamicObstacles.length} simulated</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
