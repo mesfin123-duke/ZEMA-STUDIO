@@ -49,7 +49,7 @@ export type UR5PhysicsTelemetry = {
 const UR5_CB3_MJCF = `
 <mujoco model="ZEMA UR5 CB3 DH-aligned industrial arm">
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" solver="Newton" iterations="100" tolerance="1e-9"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" solver="Newton" iterations="100" tolerance="1e-9" filterparent="1"/>
   <default>
     <joint limited="true" range="-6.283185 6.283185" damping="1.6" armature="0.08"/>
     <geom condim="3" friction="1.1 0.04 0.004" solref="0.006 1" solimp="0.95 0.99 0.001"/>
