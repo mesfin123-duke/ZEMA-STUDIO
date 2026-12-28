@@ -19,6 +19,7 @@ export type PythonRobotBridge = {
   emergencyStop: () => void
   setConveyorRunning: (running: boolean) => void
   setConveyorSpeed: (speed: number) => void
+  productionAction: (action:'start'|'resume'|'complete', destination:'A'|'B') => void
 }
 
 type WorkerMessage = { type: string; text?: string; message?: string; name?: string; args?: unknown[] }
@@ -77,6 +78,9 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
             case 'conveyorStart': bridge.setConveyorRunning(true); break
             case 'conveyorStop': bridge.setConveyorRunning(false); break
             case 'conveyorSetSpeed': bridge.setConveyorSpeed(Number(args[0])); break
+            case 'productionStart': bridge.productionAction('start','A'); break
+            case 'productionResume': bridge.productionAction('resume','A'); break
+            case 'productionComplete': bridge.productionAction('complete',String(args[0]).toUpperCase()==='B'?'B':'A'); break
           }
         } catch (error) {
           bridge.log('Bridge error: ' + (error instanceof Error ? error.message : String(error)))
