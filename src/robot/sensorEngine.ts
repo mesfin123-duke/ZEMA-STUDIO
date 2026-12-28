@@ -21,13 +21,13 @@ function rayAabb(ox: number, oz: number, dx: number, dz: number, box: { x: numbe
   return near >= 0 && near <= maxRange ? near : null
 }
 
-function rayWorld(ox: number, oz: number, dx: number, dz: number): number | null {
+function rayWorld(ox: number, oz: number, dx: number, dz: number, maxRange: number): number | null {
   const candidates: number[] = []
   if (dx > 1e-9) candidates.push((COLLISION_WORLD.maxX - ox) / dx)
   if (dx < -1e-9) candidates.push((COLLISION_WORLD.minX - ox) / dx)
   if (dz > 1e-9) candidates.push((COLLISION_WORLD.maxZ - oz) / dz)
   if (dz < -1e-9) candidates.push((COLLISION_WORLD.minZ - oz) / dz)
-  const valid = candidates.filter(t => t >= 0 && Number.isFinite(t)).filter(t => {
+  const valid = candidates.filter(t => t >= 0 && t <= maxRange && Number.isFinite(t)).filter(t => {
     const x = ox + dx * t, z = oz + dz * t
     return x >= COLLISION_WORLD.minX - 1e-6 && x <= COLLISION_WORLD.maxX + 1e-6 && z >= COLLISION_WORLD.minZ - 1e-6 && z <= COLLISION_WORLD.maxZ + 1e-6
   })
@@ -37,7 +37,7 @@ function rayWorld(ox: number, oz: number, dx: number, dz: number): number | null
 export function castDistanceRay(pose: MobilePose, relativeAngleDegrees: number, maxRange = DEFAULT_SENSOR_CONFIG.lidarRange): RayHit {
   const angle = pose.heading + relativeAngleDegrees * Math.PI / 180
   const dx = Math.sin(angle), dz = Math.cos(angle)
-  let nearest = rayWorld(pose.x, pose.z, dx, dz) ?? maxRange
+  let nearest = rayWorld(pose.x, pose.z, dx, dz, maxRange) ?? maxRange
   let name: string | null = nearest < maxRange ? 'World boundary' : null
   for (const obstacle of COLLISION_OBSTACLES) {
     const distance = rayAabb(pose.x, pose.z, dx, dz, obstacle, maxRange)
