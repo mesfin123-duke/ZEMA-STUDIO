@@ -51,7 +51,7 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
       engine=created;engineRef.current=created;setStatus('MuJoCo ready · 6 arm joints + 2 gripper slides')
       const animate=(now:number)=>{
         if(cancelled)return
-        if(runningRef.current&&engine){
+        if((runningRef.current||conveyorRunningRef.current)&&engine){
           const dt=previous?Math.min((now-previous)/1000,0.05):1/60
           engine.setTargets(targetRef.current)
           engine.setGripperOpening(gripperOpenRef.current?1:0)
