@@ -113,40 +113,40 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
     ))}
 
     {/* Wrist flange and tool mounting face */}
-    <group position={model.endEffector}>
-      <mesh castShadow>
+    <group position={model.endEffector} quaternion={model.toolQuaternion}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.034, 0.041, 0.035, 40]} />
         <meshStandardMaterial color={COLORS.dark} metalness={0.7} roughness={0.28} />
       </mesh>
-      <mesh position={[0, 0.022, 0]} castShadow>
+      <mesh position={[0, 0, 0.022]} rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.027, 0.027, 0.012, 40]} />
         <meshStandardMaterial color={COLORS.trim} metalness={0.72} roughness={0.24} />
       </mesh>
-      <mesh position={[0, 0.03, 0]}>
+      <mesh position={[0, 0, 0.03]}>
         <cylinderGeometry args={[0.012, 0.012, 0.006, 24]} />
         <meshStandardMaterial color={COLORS.accent} metalness={0.5} roughness={0.3} />
       </mesh>
       {/* Visual parallel-jaw gripper attached to the UR5 tool flange. */}
-      <group position={[0, 0.065, 0]}>
-        <mesh position={[0, 0.018, 0]} castShadow>
-          <boxGeometry args={[0.105, 0.035, 0.09]} />
+      <group position={[0, 0, 0.065]}>
+        <mesh position={[0, 0, 0.018]} castShadow>
+          <boxGeometry args={[0.105, 0.09, 0.035]} />
           <meshStandardMaterial color="#344958" metalness={0.72} roughness={0.28} />
         </mesh>
-        <mesh position={[0, 0.041, 0]} castShadow>
-          <boxGeometry args={[0.075, 0.012, 0.07]} />
+        <mesh position={[0, 0, 0.041]} castShadow>
+          <boxGeometry args={[0.075, 0.07, 0.012]} />
           <meshStandardMaterial color="#16b7a5" metalness={0.55} roughness={0.3} />
         </mesh>
-        {[-1, 1].map(side => <group key={side} position={[side * (gripperOpen ? 0.052 : 0.027), 0.078, 0]}>
+        {[-1, 1].map(side => <group key={side} position={[side * (gripperOpen ? 0.052 : 0.027), 0, -0.025]}>
           <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.018, 0.085, 0.025]} />
+            <boxGeometry args={[0.018, 0.025, 0.085]} />
             <meshStandardMaterial color="#aeb9c2" metalness={0.65} roughness={0.3} />
           </mesh>
-          <mesh position={[0, -0.034, 0.012]} castShadow>
-            <boxGeometry args={[0.02, 0.018, 0.045]} />
+          <mesh position={[0, 0.012, -0.034]} castShadow>
+            <boxGeometry args={[0.02, 0.045, 0.018]} />
             <meshStandardMaterial color="#263746" metalness={0.35} roughness={0.55} />
           </mesh>
-          <mesh position={[0, -0.04, 0.012]}>
-            <boxGeometry args={[0.021, 0.008, 0.045]} />
+          <mesh position={[0, 0.012, -0.04]}>
+            <boxGeometry args={[0.021, 0.045, 0.008]} />
             <meshStandardMaterial color="#16b7a5" roughness={0.65} />
           </mesh>
         </group>)}
