@@ -1,29 +1,53 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { calculateUR5 } from './ur5Kinematics'
 
-export default function RobotArm({ joints }: { joints: number[] }) {
-  const a = useMemo(() => joints.map(v => THREE.MathUtils.degToRad(v)), [joints])
-  const metal = (color: string) => <meshStandardMaterial color={color} metalness={0.68} roughness={0.28} />
-  return <group position={[0, 0.12, 0]}>
-    <mesh position={[0, .1, 0]} castShadow receiveShadow><cylinderGeometry args={[.75, .82, .2, 40]} />{metal('#26384a')}</mesh>
-    <mesh position={[0, .22, 0]}><cylinderGeometry args={[.46, .46, .08, 32]} />{metal('#17b8a5')}</mesh>
-    <group position={[0, .32, 0]} rotation={[0, a[0], 0]}>
-      <mesh><sphereGeometry args={[.2, 24, 24]} />{metal('#718397')}</mesh>
-      <group position={[0, .18, 0]} rotation={[0, 0, a[1]]}>
-        <mesh position={[0, .58, 0]} castShadow><cylinderGeometry args={[.14, .18, 1.16, 24]} />{metal('#e1e8ef')}</mesh>
-        <group position={[0, 1.16, 0]} rotation={[0, 0, a[2]]}>
-          <mesh><sphereGeometry args={[.17, 24, 24]} />{metal('#718397')}</mesh>
-          <mesh position={[0, .48, 0]} castShadow><cylinderGeometry args={[.11, .14, .96, 24]} />{metal('#cbd5df')}</mesh>
-          <group position={[0, .96, 0]} rotation={[0, 0, a[3]]}>
-            <mesh><sphereGeometry args={[.14, 24, 24]} />{metal('#718397')}</mesh>
-            <mesh position={[0, .24, 0]}><cylinderGeometry args={[.09, .11, .48, 20]} />{metal('#e1e8ef')}</mesh>
-            <group position={[0, .48, 0]} rotation={[0, a[4], a[5]]}>
-              <mesh castShadow><boxGeometry args={[.24, .22, .24]} />{metal('#17b8a5')}</mesh>
-              <mesh position={[0, .2, 0]}><boxGeometry args={[.3, .08, .14]} />{metal('#94a3b8')}</mesh>
-            </group>
-          </group>
-        </group>
-      </group>
-    </group>
+type Props = { joints: number[] }
+
+function Link({ start, end, radius, color }: {
+  start: THREE.Vector3
+  end: THREE.Vector3
+  radius: number
+  color: string
+}) {
+  const direction = useMemo(() => end.clone().sub(start), [start, end])
+  const midpoint = useMemo(() => start.clone().add(end).multiplyScalar(0.5), [start, end])
+  const quaternion = useMemo(
+    () => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize()),
+    [direction],
+  )
+  return <mesh position={midpoint} quaternion={quaternion} castShadow receiveShadow>
+    <cylinderGeometry args={[radius, radius, Math.max(direction.length(), 0.001), 24]} />
+    <meshStandardMaterial color={color} metalness={0.68} roughness={0.28} />
+  </mesh>
+}
+
+export default function RobotArm({ joints }: Props) {
+  const model = useMemo(() => calculateUR5(joints), [joints])
+  const points = model.jointOrigins
+
+  return <group>
+    <mesh position={[0, 0.035, 0]} castShadow receiveShadow>
+      <cylinderGeometry args={[0.105, 0.12, 0.07, 40]} />
+      <meshStandardMaterial color="#26384a" metalness={0.68} roughness={0.28} />
+    </mesh>
+    <mesh position={[0, 0.078, 0]}>
+      <cylinderGeometry args={[0.068, 0.068, 0.018, 32]} />
+      <meshStandardMaterial color="#17b8a5" metalness={0.55} roughness={0.3} />
+    </mesh>
+    {points.slice(0, 6).map((point, index) => (
+      <Link key={`link-${index}`} start={point} end={points[index + 1]} radius={index < 2 ? 0.052 : 0.035} color={index % 2 ? '#d5dee7' : '#8496a8'} />
+    ))}
+    {points.slice(1).map((point, index) => (
+      <mesh key={`joint-${index}`} position={point} castShadow>
+        <sphereGeometry args={[index === 5 ? 0.047 : 0.055, 24, 24]} />
+        <meshStandardMaterial color={index === 5 ? '#17b8a5' : '#52677b'} metalness={0.72} roughness={0.25} />
+      </mesh>
+    ))}
+    <mesh position={model.endEffector}>
+      <sphereGeometry args={[0.018, 16, 16]} />
+      <meshBasicMaterial color="#48e0c8" />
+    </mesh>
+    <axesHelper args={[0.13]} position={model.endEffector} />
   </group>
 }
