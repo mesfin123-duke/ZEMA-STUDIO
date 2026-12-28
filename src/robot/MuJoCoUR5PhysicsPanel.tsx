@@ -7,6 +7,11 @@ type Props = {
   gripperOpen: boolean
   onJoints: (values: number[]) => void
   onObjectPosition: (position: [number, number, number]) => void
+  onConveyorPackagePosition: (position: [number,number,number]) => void
+  conveyorRunning: boolean
+  conveyorSpeed: number
+  onConveyorRunningChange: (running: boolean) => void
+  onConveyorSpeedChange: (speed: number) => void
   onGraspTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'toolForce' | 'toolTorque' | 'leftPadForce' | 'rightPadForce' | 'graspQuality' | 'graspStatus' | 'graspStableSeconds'>) => void
   onRunningChange: (running: boolean) => void
   onSafetyTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'safetyState' | 'safetyReason' | 'peakJointSpeed' | 'peakJointTorque' | 'toolForceMagnitude' | 'toolTorqueMagnitude' | 'selfCollisionCount' | 'environmentCollisionCount' | 'workcellCollisionCount' | 'objectCollisionCount' | 'intendedGraspContacts' | 'collisionEvents'>) => void
@@ -14,11 +19,13 @@ type Props = {
   onSafetyReset: () => void
 }
 
-export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry,emergencyStopRequest,onSafetyReset}:Props) {
+export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onConveyorPackagePosition,conveyorRunning,conveyorSpeed,onConveyorRunningChange,onConveyorSpeedChange,onGraspTelemetry,onRunningChange,onSafetyTelemetry,emergencyStopRequest,onSafetyReset}:Props) {
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
   const gripperOpenRef=useRef(gripperOpen)
+  const conveyorRunningRef=useRef(conveyorRunning)
+  const conveyorSpeedRef=useRef(conveyorSpeed)
   const lastPhysicsOutputRef=useRef<number[]|null>(null)
   const [running,setRunning]=useState(false)
   const [status,setStatus]=useState('Loading MuJoCo WebAssembly…')
@@ -26,6 +33,8 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
   const [error,setError]=useState('')
   if (lastPhysicsOutputRef.current !== joints) targetRef.current=joints
   gripperOpenRef.current=gripperOpen
+  conveyorRunningRef.current=conveyorRunning
+  conveyorSpeedRef.current=conveyorSpeed
   useEffect(()=>{
     if(!active)return
     let cancelled=false,frame=0,previous=0
@@ -40,9 +49,11 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
           const dt=previous?Math.min((now-previous)/1000,0.05):1/60
           engine.setTargets(targetRef.current)
           engine.setGripperOpening(gripperOpenRef.current?1:0)
+          engine.setConveyorRunning(conveyorRunningRef.current)
+          engine.setConveyorSpeed(conveyorSpeedRef.current)
           const result=engine.step(dt)
           lastPhysicsOutputRef.current=result.joints
-          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);onGraspTelemetry({toolForce:result.telemetry.toolForce,toolTorque:result.telemetry.toolTorque,leftPadForce:result.telemetry.leftPadForce,rightPadForce:result.telemetry.rightPadForce,graspQuality:result.telemetry.graspQuality,graspStatus:result.telemetry.graspStatus,graspStableSeconds:result.telemetry.graspStableSeconds});onSafetyTelemetry({safetyState:result.telemetry.safetyState,safetyReason:result.telemetry.safetyReason,peakJointSpeed:result.telemetry.peakJointSpeed,peakJointTorque:result.telemetry.peakJointTorque,toolForceMagnitude:result.telemetry.toolForceMagnitude,toolTorqueMagnitude:result.telemetry.toolTorqueMagnitude,selfCollisionCount:result.telemetry.selfCollisionCount,environmentCollisionCount:result.telemetry.environmentCollisionCount,workcellCollisionCount:result.telemetry.workcellCollisionCount,objectCollisionCount:result.telemetry.objectCollisionCount,intendedGraspContacts:result.telemetry.intendedGraspContacts,collisionEvents:result.telemetry.collisionEvents});setTelemetry(result.telemetry)
+          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);onConveyorPackagePosition(result.telemetry.conveyorPackagePosition);onGraspTelemetry({toolForce:result.telemetry.toolForce,toolTorque:result.telemetry.toolTorque,leftPadForce:result.telemetry.leftPadForce,rightPadForce:result.telemetry.rightPadForce,graspQuality:result.telemetry.graspQuality,graspStatus:result.telemetry.graspStatus,graspStableSeconds:result.telemetry.graspStableSeconds});onSafetyTelemetry({safetyState:result.telemetry.safetyState,safetyReason:result.telemetry.safetyReason,peakJointSpeed:result.telemetry.peakJointSpeed,peakJointTorque:result.telemetry.peakJointTorque,toolForceMagnitude:result.telemetry.toolForceMagnitude,toolTorqueMagnitude:result.telemetry.toolTorqueMagnitude,selfCollisionCount:result.telemetry.selfCollisionCount,environmentCollisionCount:result.telemetry.environmentCollisionCount,workcellCollisionCount:result.telemetry.workcellCollisionCount,objectCollisionCount:result.telemetry.objectCollisionCount,intendedGraspContacts:result.telemetry.intendedGraspContacts,collisionEvents:result.telemetry.collisionEvents});setTelemetry(result.telemetry)
         }
         previous=now;frame=requestAnimationFrame(animate)
       }
@@ -58,11 +69,12 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
   return <section style={{margin:'12px 0',padding:12,border:'1px solid #2c4555',borderRadius:9,background:'#101b25',color:'#b9cbd6',fontSize:11}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:9}}><b style={{color:'#e2edf3',letterSpacing:1}}>UR5 CB3 · MUJOCO CONTACT</b><span style={{color:error?'#ff8f8f':running?'#5ce0a2':'#8ca4b2'}}>{running?'● RUNNING':'● PAUSED'}</span></div>
     <div style={{marginBottom:9}}>{status}</div>
+    <div style={{padding:9,marginBottom:10,border:'1px solid #385363',borderRadius:7,background:'#142632'}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}><b style={{color:'#e3edf2'}}>CONVEYOR CONTROL</b><span style={{color:conveyorRunning?'#5ce0a2':'#8ca4b2'}}>{conveyorRunning?'● MOVING':'● STOPPED'}</span></div><div style={{display:'flex',alignItems:'center',gap:8,marginTop:7}}><button className={conveyorRunning?'secondary':'run'} onClick={()=>onConveyorRunningChange(!conveyorRunning)}>{conveyorRunning?'Stop conveyor':'Start conveyor'}</button><label style={{flex:1}}>Speed <b>{conveyorSpeed.toFixed(2)} m/s</b><input aria-label="Conveyor speed" type="range" min="0.02" max="0.30" step="0.01" value={conveyorSpeed} onChange={event=>onConveyorSpeedChange(Number(event.target.value))} style={{display:'block',width:'100%'}}/></label></div><small style={{color:'#91a7b5'}}>Package recirculates at the end of the conveyor track.</small></div>
     <div style={{display:'flex',gap:7,marginBottom:10}}><button className="run" onClick={toggle} disabled={!engineRef.current}>{running?'Pause physics':'Start physics'}</button><button className="secondary" onClick={reset} disabled={!engineRef.current}>Reset / clear safety</button><button onClick={emergencyStop} disabled={!engineRef.current || !running} style={{background:'#a51f2b',color:'#fff',fontWeight:800}}>EMERGENCY STOP</button></div>
     <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
       <span>Self collisions <b>{telemetry?.selfCollisionCount??0}</b></span><span>Environment collisions <b>{telemetry?.environmentCollisionCount??0}</b></span><span>Workcell collisions <b>{telemetry?.workcellCollisionCount??0}</b></span>
       <span>Unintended object hits <b>{telemetry?.objectCollisionCount??0}</b></span><span>Gripper/object contacts <b>{telemetry?.intendedGraspContacts??0}</b></span>
-      <span>Simulation time <b>{telemetry?telemetry.time.toFixed(2)+' s':'0.00 s'}</b></span><span>Contact pairs <b>{telemetry?.contacts??0}</b></span>
+      <span>Simulation time <b>{telemetry?telemetry.time.toFixed(2)+' s':'0.00 s'}</b></span><span>Package X <b>{telemetry?telemetry.conveyorPackagePosition[0].toFixed(2)+' m':'—'}</b></span><span>Conveyor <b>{telemetry?.conveyorRunning?'RUNNING':'STOPPED'}</b></span><span>Contact pairs <b>{telemetry?.contacts??0}</b></span>
       <span>Peak joint speed <b>{telemetry?Math.max(...telemetry.jointVelocities.map(Math.abs)).toFixed(1)+' °/s':'—'}</b></span><span>Peak arm torque <b>{telemetry?Math.max(...telemetry.actuatorForces.map(Math.abs)).toFixed(1)+' Nm':'—'}</b></span>
       <span>Jaw opening <b>{telemetry?telemetry.gripperOpening.toFixed(1)+' mm':gripperOpen?'130 mm':'50 mm'}</b></span><span>Jaw force <b>{telemetry?Math.max(...telemetry.gripperForces.map(Math.abs)).toFixed(1)+' N':'—'}</b></span>
       <span>Tool force X/Y/Z <b>{telemetry?telemetry.toolForce.map(v=>v.toFixed(2)).join(' / ')+' N':'—'}</b></span><span>Tool torque X/Y/Z <b>{telemetry?telemetry.toolTorque.map(v=>v.toFixed(3)).join(' / ')+' Nm':'—'}</b></span>
