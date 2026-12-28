@@ -280,3 +280,28 @@ The built-in UR5 CB3 MuJoCo model now includes:
 Start UR5 MuJoCo physics before expecting the jaw command to actuate the physics model. Move the arm so the test block is between the fingers, then close the gripper. The orange block is a free body and will respond to contact forces.
 
 This remains an approximate educational model. The test block begins at a fixed world pose; the contact count includes all model contacts, not only grasp contacts. Finger geometry, friction, masses, motor forces and UR5 dynamics are not manufacturer-calibrated. No real robot, controller, safety PLC, or certified emergency stop is connected.
+
+
+## Phase 2.4 — Force/Torque Sensing and Grasp Validation
+
+The built-in UR5 CB3 MuJoCo model adds simulated sensors:
+- A tool-mounted 3-axis force sensor (N) and 3-axis torque sensor (N·m).
+- Separate touch sensors on the left and right gripper pads.
+- Live pad-force values, tool wrench, bilateral force-balance score, and a grasp state.
+- A simple validation rule: both pads must exceed 0.2 N, their force ratio must be at least 0.35, and bilateral contact must remain balanced for 0.5 simulated seconds before the UI reports `STABLE_GRASP`.
+- Python APIs `tool_wrench()` and `grasp_status()` expose the latest sensor snapshot as dictionaries.
+
+Example (select the built-in UR5, start MuJoCo physics, then run):
+
+```python
+gripper_close()
+await wait(1)
+wrench = tool_wrench()
+grasp = grasp_status()
+log("Tool force: " + str(wrench["toolForce"]) + " N")
+log("Tool torque: " + str(wrench["toolTorque"]) + " Nm")
+log("Left/right pad: " + str(grasp["leftPadForce"]) + " / " + str(grasp["rightPadForce"]) + " N")
+log("Grasp state: " + grasp["graspStatus"])
+```
+
+**Interpretation and limits:** `STABLE_GRASP` means the simplified model detected balanced, sustained contact at both finger touch sites. It does not prove that the object is securely retained under acceleration, lifting, vibration, payload variation, or external disturbance. The force/torque values are simulated sensor outputs in the sensor frame; they are not calibrated measurements. Sensor placement, model inertias, friction, contact parameters and thresholds need validation before engineering use. This is not a safety-rated force limit or a substitute for a physical force/torque sensor.
