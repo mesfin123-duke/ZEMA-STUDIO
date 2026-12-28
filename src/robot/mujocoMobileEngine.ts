@@ -96,6 +96,7 @@ export class ZemaMuJoCoMobile {
       steps++
     }
     const q = this.data.qpos as Float64Array
+    const qvel = this.data.qvel as Float64Array
     const w = q[3], x = q[4], y = q[5], z = q[6]
     const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
     return {
