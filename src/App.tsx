@@ -372,7 +372,6 @@ export default function App() {
         moveJoints: (angles) => {
           if (model) { log('Python joint control for imported URDF models is not enabled yet.'); return }
           if (!Array.isArray(angles) || angles.length < activeNames.length) { log('move_joints requires at least ' + activeNames.length + ' numeric joint values.'); return }
-          const current = jointsRef.current
           const next = Array.from({ length: activeNames.length }, (_, i) => {
             const value = Number(angles[i])
             if (!Number.isFinite(value)) throw new Error('Joint ' + i + ' target is not a finite number.')
