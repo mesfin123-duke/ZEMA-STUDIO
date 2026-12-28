@@ -1,0 +1,67 @@
+type PyodideInstance = {
+  runPythonAsync: (code: string) => Promise<unknown>
+  setStdout: (options: { batched: (text: string) => void }) => void
+  setStderr: (options: { batched: (text: string) => void }) => void
+  globals: { set: (name: string, value: unknown) => void }
+}
+declare global {
+  interface Window { loadPyodide?: (options: { indexURL: string }) => Promise<PyodideInstance>; __zemaPyodide?: PyodideInstance }
+}
+let runtimePromise: Promise<PyodideInstance> | null = null
+
+async function loadRuntime() {
+  if (window.__zemaPyodide) return window.__zemaPyodide
+  if (!runtimePromise) {
+    runtimePromise = new Promise<void>((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>('script[data-zema-pyodide]')
+      if (existing) { existing.addEventListener('load', () => resolve(), { once: true }); existing.addEventListener('error', () => reject(new Error('Could not load the Python runtime.')), { once: true }); return }
+      const script = document.createElement('script')
+      script.src = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js'
+      script.async = true
+      script.dataset.zemaPyodide = 'true'
+      script.onload = () => resolve()
+      script.onerror = () => reject(new Error('Could not download Pyodide. Check your internet connection and retry.'))
+      document.head.appendChild(script)
+    }).then(async () => {
+      if (!window.loadPyodide) throw new Error('Python runtime loaded without its initializer.')
+      window.__zemaPyodide = await window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' })
+      return window.__zemaPyodide
+    })
+  }
+  return runtimePromise
+}
+
+export type PythonRobotBridge = {
+  moveJoints: (angles: number[]) => void
+  setJoint: (index: number, angle: number) => void
+  moveLinear: (x: number, y: number, z: number) => void
+  log: (message: string) => void
+  wait: (seconds: number) => Promise<void>
+}
+
+export async function runPythonProgram(code: string, bridge: PythonRobotBridge) {
+  const pyodide = await loadRuntime()
+  pyodide.setStdout({ batched: bridge.log })
+  pyodide.setStderr({ batched: (message) => bridge.log('ERROR: ' + message) })
+  pyodide.globals.set('zemaMoveJoints', (values: any) => bridge.moveJoints(values?.toJs ? Array.from(values.toJs()) : Array.from(values)))
+  pyodide.globals.set('zemaSetJoint', bridge.setJoint)
+  pyodide.globals.set('zemaMoveLinear', bridge.moveLinear)
+  pyodide.globals.set('zemaWait', bridge.wait)
+  await pyodide.runPythonAsync(`import js
+def move_joints(angles):
+    """Set all robot joints in degrees."""
+    js.zemaMoveJoints(angles)
+def set_joint(index, angle):
+    """Set one zero-based joint in degrees."""
+    js.zemaSetJoint(index, angle)
+def move_linear(x, y, z):
+    """Set a Cartesian target in metres (UR5 only)."""
+    js.zemaMoveLinear(x, y, z)
+def log(message):
+    print(message)
+async def wait(seconds):
+    """Pause the running program without freezing the browser."""
+    await js.zemaWait(seconds)
+`)
+  await pyodide.runPythonAsync(code)
+}
