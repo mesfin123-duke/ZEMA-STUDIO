@@ -39,7 +39,7 @@ function Scene({ joints, model, target, robotKind, mobilePose, lidarReadings, na
     {robotKind === 'mobile' && !model && <DynamicEnvironmentObjects obstacles={dynamicObstacles} />}
     {robotKind === 'mobile' && !model && <MobileSensorRays pose={mobilePose} readings={lidarReadings} />}
     {robotKind === 'mobile' && !model && <MobileNavigationPath path={navigationPath} />}
-    {robotKind === 'ur5' && !model && <><mesh position={target}><sphereGeometry args={[0.025, 20, 16]} /><meshBasicMaterial color="#ffb454" /></mesh><mesh position={graspObjectPosition} castShadow receiveShadow><boxGeometry args={[0.06, 0.06, 0.06]} /><meshStandardMaterial color="#f29a36" metalness={0.12} roughness={0.55} /></mesh><mesh position={conveyorPackagePosition} castShadow receiveShadow><boxGeometry args={[0.11,0.09,0.11]}/><meshStandardMaterial color="#e97832" metalness={0.18} roughness={0.48}/></mesh></>}
+    {robotKind === 'ur5' && !model && <><mesh position={target}><sphereGeometry args={[0.025, 20, 16]} /><meshBasicMaterial color="#ffb454" /></mesh><mesh position={conveyorPackagePosition} castShadow receiveShadow><boxGeometry args={[0.11,0.09,0.11]}/><meshStandardMaterial color="#e97832" metalness={0.18} roughness={0.48}/></mesh></>}
     <Grid args={[4, 4]} cellSize={.1} cellThickness={.55} cellColor="#263747" sectionSize={.5} sectionColor="#3a5667" fadeDistance={5} infiniteGrid />
     <ContactShadows position={[0, .001, 0]} opacity={.42} scale={2.5} blur={2.5} far={1.5} />
     <Suspense fallback={null}><Environment preset="city" /></Suspense>
@@ -357,12 +357,18 @@ export default function App() {
     if (!controller) return
     controller.abort()
     pythonAbortRef.current = null
+    // Freeze the arm at its latest measured pose; stop every active workcell action.
     wheelCommand.current = { left: 0, right: 0 }
-    setJoints(current => [...current])
+    setRunning(false)
+    if (robotKind === 'mobile') setJoints([0, 0])
+    else setJoints([...jointsRef.current])
+    cancelPickAndPlace()
+    setConveyorRunning(false)
     cancelNavigation()
-    setPythonOutput(old => old + "\nStop requested. Mobile drive command set to zero.\n")
+    setPythonOutput(old => old + "\nSTOP: Python worker terminated; arm target held; conveyor and mobile drive stopped.\n")
   }
   const runProgram = async () => {
+    if (pythonAbortRef.current) return
     const controller = new AbortController()
     pythonAbortRef.current = controller
     setPythonBusy(true); setRunning(false); setPythonOutput('Starting browser Python runtime...\n')
