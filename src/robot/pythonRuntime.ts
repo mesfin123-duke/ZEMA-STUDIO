@@ -20,6 +20,7 @@ export type PythonRobotBridge = {
   setConveyorRunning: (running: boolean) => void
   setConveyorSpeed: (speed: number) => void
   productionAction: (action:'start'|'resume'|'complete', destination:'A'|'B') => void
+  readProductionStatus: () => string
 }
 
 type WorkerMessage = { type: string; text?: string; message?: string; name?: string; args?: unknown[] }
@@ -40,6 +41,7 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
     navigation: bridge.readNavigationStatus(),
     forceTorque: bridge.readForceTorqueStatus(),
     safety: bridge.readSafetyStatus(),
+    production: bridge.readProductionStatus(),
   })
 
   return await new Promise<void>((resolve, reject) => {
