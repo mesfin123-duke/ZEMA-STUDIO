@@ -5,11 +5,14 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,onJoints,onRunningC
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
+  // Physics feedback updates the displayed joint state every frame. Do not
+  // mistake that feedback for a new user command and overwrite the targets.
+  const lastPhysicsOutputRef=useRef<number[]|null>(null)
   const [running,setRunning]=useState(false)
   const [status,setStatus]=useState('Loading MuJoCo WebAssembly…')
   const [telemetry,setTelemetry]=useState<UR5PhysicsTelemetry|null>(null)
   const [error,setError]=useState('')
-  targetRef.current=joints
+  if (lastPhysicsOutputRef.current !== joints) targetRef.current=joints
   useEffect(()=>{
     if(!active)return
     let cancelled=false,frame=0,previous=0
@@ -24,6 +27,7 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,onJoints,onRunningC
           const dt=previous?Math.min((now-previous)/1000,0.05):1/60
           engine.setTargets(targetRef.current)
           const result=engine.step(dt)
+          lastPhysicsOutputRef.current=result.joints
           onJoints(result.joints);setTelemetry(result.telemetry)
         }
         previous=now;frame=requestAnimationFrame(animate)
