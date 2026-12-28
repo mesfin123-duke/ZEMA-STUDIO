@@ -32,6 +32,18 @@ export type UR5PhysicsTelemetry = {
   conveyorPackagePosition: [number,number,number]
   conveyorRunning: boolean
   conveyorSpeed: number
+  opticalInfeed: boolean
+  opticalPickup: boolean
+  opticalExit: boolean
+  productionAuto: boolean
+  packagesDetected: number
+  packagesCompleted: number
+  activePackageId: number
+  sortBinA: number
+  sortBinB: number
+  cycleTime: number
+  lastCycleTime: number
+  sortingDestination: 'A' | 'B'
 }
 
 const UR5_CB3_MJCF = `
@@ -141,6 +153,20 @@ export class ZemaMuJoCoUR5 {
   private conveyorPackageDofAdr = -1
   private conveyorRunning = false
   private conveyorSpeed = 0.12
+  private productionAuto = false
+  private stationLatched = false
+  private opticalInfeed = false
+  private opticalPickup = false
+  private opticalExit = false
+  private packagesDetected = 0
+  private packagesCompleted = 0
+  private activePackageId = 0
+  private nextPackageId = 1
+  private sortBinA = 0
+  private sortBinB = 0
+  private sortingDestination: 'A' | 'B' = 'A'
+  private packageCycleStart = 0
+  private lastCycleTime = 0
   private safetyLimits = { toolForce: 150, toolTorque: 25, jointTorque: 110, jointSpeed: 220, gripperForce: 32, contactPairs: 14 }
   private constructor(m: any, model: any, data: any, initial: number[]) {
     this.mujoco=m; this.model=model; this.data=data
@@ -173,7 +199,20 @@ export class ZemaMuJoCoUR5 {
   }
   setGripperOpening(opening: number) { this.gripperTarget = clamp(Number(opening),0,1)*0.04 }
   setConveyorRunning(running: boolean) { this.conveyorRunning = Boolean(running) }
-  setConveyorSpeed(speed: number) { this.conveyorSpeed = clamp(Number(speed),0,0.35) }
+  setConveyorSpeed(speed: number) { this.conveyorSpeed = clamp(Number(speed),0.02,0.30) }
+  startProduction() { this.productionAuto = true; this.stationLatched = false; this.conveyorRunning = true }
+  resumeProduction() { this.stationLatched = true; this.conveyorRunning = true }
+  completeProduction(destination: 'A' | 'B' = 'A') {
+    if (this.activePackageId <= 0 || !this.opticalPickup) return false
+    this.sortingDestination = destination
+    this.packagesCompleted++
+    if (destination === 'A') this.sortBinA++; else this.sortBinB++
+    this.lastCycleTime = Math.max(0, Number(this.data.time) - this.packageCycleStart)
+    this.activePackageId = 0
+    this.stationLatched = true
+    this.conveyorRunning = true
+    return true
+  }
   step(delta: number): { joints: number[]; telemetry: UR5PhysicsTelemetry } {
     if (this.disposed) throw new Error('MuJoCo UR5 simulation has been disposed.')
     this.accumulator += clamp(delta,0,0.05)
@@ -184,6 +223,12 @@ export class ZemaMuJoCoUR5 {
       const v=this.data.qvel as Float64Array
       for(let i=0;i<6;i++) this.data.ctrl[i]=this.safetyState==='NORMAL'?clamp(55*(this.target[i]-q[i])-8*v[i],-120,120):0
       const packageHeight=Number(q[this.conveyorPackageQposAdr+2]??0)
+      const packageXBefore = Number(q[this.conveyorPackageQposAdr] ?? -0.58)
+      const atPickupBefore = Math.abs(packageXBefore - (-0.15)) <= 0.055
+      if (this.productionAuto && atPickupBefore && !this.stationLatched) {
+        this.stationLatched = true
+        this.conveyorRunning = false
+      }
       v[this.conveyorPackageDofAdr]=this.conveyorRunning&&packageHeight<0.45?this.conveyorSpeed:0
       this.data.ctrl[6]=this.gripperTarget
       this.data.ctrl[7]=this.gripperTarget
@@ -200,6 +245,19 @@ export class ZemaMuJoCoUR5 {
         for(let axis=0;axis<6;axis++)v[this.conveyorPackageDofAdr+axis]=0
         this.mujoco.mj_forward(this.model,this.data)
       }
+      const packageX = Number((this.data.qpos as Float64Array)[this.conveyorPackageQposAdr] ?? -0.58)
+      const infeedNow = Math.abs(packageX - (-0.48)) <= 0.055
+      const pickupNow = Math.abs(packageX - (-0.15)) <= 0.055
+      const exitNow = Math.abs(packageX - 0.06) <= 0.055
+      if (infeedNow && !this.opticalInfeed) {
+        this.packagesDetected++
+        this.activePackageId = this.nextPackageId++
+        this.packageCycleStart = Number(this.data.time)
+      }
+      if (!pickupNow) this.stationLatched = false
+      this.opticalInfeed = infeedNow
+      this.opticalPickup = pickupNow
+      this.opticalExit = exitNow
       this.accumulator-=dt; count++
     }
     const q=this.data.qpos as Float64Array, v=this.data.qvel as Float64Array, f=this.data.actuator_force as Float64Array
@@ -277,6 +335,10 @@ export class ZemaMuJoCoUR5 {
     this.target=Array.from({length:6},(_,i)=>clamp(Number(degrees[i]??0)*Math.PI/180,-2*Math.PI,2*Math.PI))
     this.gripperTarget=0.04
     this.conveyorRunning=false;this.conveyorSpeed=0.12
+    this.productionAuto=false;this.stationLatched=false
+    this.opticalInfeed=false;this.opticalPickup=false;this.opticalExit=false
+    this.packagesDetected=0;this.packagesCompleted=0;this.activePackageId=0;this.nextPackageId=1
+    this.sortBinA=0;this.sortBinB=0;this.sortingDestination='A';this.packageCycleStart=0;this.lastCycleTime=0
     this.safetyState='NORMAL'; this.safetyReason=''; this.graspStableSeconds=0
     const q=this.data.qpos as Float64Array
     for(let i=0;i<6;i++) q[i]=this.target[i]
