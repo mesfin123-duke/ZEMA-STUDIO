@@ -372,3 +372,21 @@ while True:
 production_complete("A")
 log("Sorted package to bin A")
 ```
+
+
+## Phase 3.0 — Autonomous robotic pick-and-place and production sequencing
+
+- Adds two shared static sorting destination pads (A and B) to the rendered workcell and MuJoCo collision environment.
+- Adds an autonomous UR5 sequence that can start only while MuJoCo physics is running, a package is present at the pickup sensor, and the simulated safety state is NORMAL.
+- Sequence stages: stop conveyor, solve position IK for approach, descend to grasp, close gripper, validate bilateral stable finger contact, lift, transfer to the selected destination pad, lower, open gripper, record the completed production cycle, and resume the conveyor.
+- Uses the existing quintic joint-space trajectory planner for each Cartesian waypoint. The sequence monitors trajectory completion and safety state between stages. Failed IK, missing grasp confirmation, timeout, or a safety stop aborts the sequence and stops the conveyor.
+- UI: **Auto pick → A**, **Auto pick → B**, and **Cancel sequence** in the Intelligent Production Line panel.
+- Python APIs: `pick_and_place("A")`, `pick_and_place("B")`, and `cancel_pick_and_place()`. Example:
+  ```python
+  production_start()
+  while not production_status()["opticalPickup"]:
+      await wait(0.1)
+  pick_and_place("A")
+  await wait(15)
+  ```
+- Limitations: position-only IK does not constrain tool orientation; no collision-free path planner, singularity avoidance, calibrated approach vectors, or adaptive force controller is included. Geometry and contact sensors remain approximate simulation components, not real robot validation or safety certification.
