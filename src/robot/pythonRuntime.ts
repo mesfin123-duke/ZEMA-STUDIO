@@ -17,6 +17,8 @@ export type PythonRobotBridge = {
   readForceTorqueStatus: () => string
   readSafetyStatus: () => string
   emergencyStop: () => void
+  setConveyorRunning: (running: boolean) => void
+  setConveyorSpeed: (speed: number) => void
 }
 
 type WorkerMessage = { type: string; text?: string; message?: string; name?: string; args?: unknown[] }
@@ -72,6 +74,9 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
             case 'navigateTo': bridge.navigateTo(Number(args[0]), Number(args[1])); break
             case 'cancelNavigation': bridge.cancelNavigation(); break
             case 'emergencyStop': bridge.emergencyStop(); break
+            case 'conveyorStart': bridge.setConveyorRunning(true); break
+            case 'conveyorStop': bridge.setConveyorRunning(false); break
+            case 'conveyorSetSpeed': bridge.setConveyorSpeed(Number(args[0])); break
           }
         } catch (error) {
           bridge.log('Bridge error: ' + (error instanceof Error ? error.message : String(error)))
