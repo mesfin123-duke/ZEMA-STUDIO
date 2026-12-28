@@ -16,6 +16,12 @@ export type UR5PhysicsTelemetry = {
   graspQuality: number
   graspStatus: 'NO_CONTACT' | 'SINGLE_CONTACT' | 'UNBALANCED' | 'STABLE_GRASP'
   graspStableSeconds: number
+  safetyState: 'NORMAL' | 'PROTECTIVE_STOP' | 'EMERGENCY_STOP'
+  safetyReason: string
+  peakJointSpeed: number
+  peakJointTorque: number
+  toolForceMagnitude: number
+  toolTorqueMagnitude: number
 }
 
 const UR5_CB3_MJCF = `
@@ -105,6 +111,9 @@ export class ZemaMuJoCoUR5 {
   private accumulator = 0
   private disposed = false
   private graspStableSeconds = 0
+  private safetyState: 'NORMAL' | 'PROTECTIVE_STOP' | 'EMERGENCY_STOP' = 'NORMAL'
+  private safetyReason = ''
+  private safetyLimits = { toolForce: 150, toolTorque: 25, jointTorque: 110, jointSpeed: 220, gripperForce: 32, contactPairs: 14 }
   private constructor(m: any, model: any, data: any, initial: number[]) {
     this.mujoco=m; this.model=model; this.data=data
     this.target=initial.map(v=>v*Math.PI/180)
@@ -132,7 +141,7 @@ export class ZemaMuJoCoUR5 {
     while(this.accumulator>=dt && count<25) {
       const q=this.data.qpos as Float64Array
       const v=this.data.qvel as Float64Array
-      for(let i=0;i<6;i++) this.data.ctrl[i]=clamp(55*(this.target[i]-q[i])-8*v[i],-120,120)
+      for(let i=0;i<6;i++) this.data.ctrl[i]=this.safetyState==='NORMAL'?clamp(55*(this.target[i]-q[i])-8*v[i],-120,120):0
       this.data.ctrl[6]=this.gripperTarget
       this.data.ctrl[7]=this.gripperTarget
       this.mujoco.mj_step(this.model,this.data)
@@ -153,6 +162,13 @@ export class ZemaMuJoCoUR5 {
     this.graspStableSeconds=balanced?this.graspStableSeconds+count*dt:0
     const graspStatus:UR5PhysicsTelemetry['graspStatus']=!bilateral?(leftPadForce>0.2||rightPadForce>0.2?'SINGLE_CONTACT':'NO_CONTACT'):(balanced&&this.graspStableSeconds>=0.5?'STABLE_GRASP':'UNBALANCED')
     const objectPosition:[number,number,number]=[Number(xpos[33]??0),Number(xpos[35]??0),-Number(xpos[34]??0)]
+    const peakJointSpeed=Math.max(...Array.from({length:6},(_,i)=>Math.abs(v[i]*180/Math.PI)))
+    const peakJointTorque=Math.max(...Array.from({length:6},(_,i)=>Math.abs(Number(f[i]??0))))
+    const toolForceMagnitude=Math.hypot(...toolForce), toolTorqueMagnitude=Math.hypot(...toolTorque)
+    if(this.safetyState==='NORMAL') {
+      const reason = toolForceMagnitude>this.safetyLimits.toolForce ? 'TOOL FORCE LIMIT' : toolTorqueMagnitude>this.safetyLimits.toolTorque ? 'TOOL TORQUE LIMIT' : peakJointTorque>this.safetyLimits.jointTorque ? 'JOINT TORQUE LIMIT' : peakJointSpeed>this.safetyLimits.jointSpeed ? 'JOINT SPEED LIMIT' : Math.max(...Array.from({length:2},(_,i)=>Math.abs(Number(f[6+i]??0))))>this.safetyLimits.gripperForce ? 'GRIPPER FORCE LIMIT' : Number(this.data.ncon)>this.safetyLimits.contactPairs ? 'CONTACT COUNT LIMIT' : ''
+      if(reason){this.safetyState='PROTECTIVE_STOP';this.safetyReason=reason;this.target=Array.from({length:6},(_,i)=>q[i]*180/Math.PI)}
+    }
     return {
       joints:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
       telemetry:{
@@ -161,7 +177,7 @@ export class ZemaMuJoCoUR5 {
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
         gripperOpening:50+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
-        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds
+        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, safetyState:this.safetyState, safetyReason:this.safetyReason, peakJointSpeed, peakJointTorque, toolForceMagnitude, toolTorqueMagnitude
       }
     }
   }
@@ -169,11 +185,13 @@ export class ZemaMuJoCoUR5 {
     this.mujoco.mj_resetData(this.model,this.data)
     this.target=Array.from({length:6},(_,i)=>clamp(Number(degrees[i]??0)*Math.PI/180,-2*Math.PI,2*Math.PI))
     this.gripperTarget=0.04
+    this.safetyState='NORMAL'; this.safetyReason=''; this.graspStableSeconds=0
     const q=this.data.qpos as Float64Array
     for(let i=0;i<6;i++) q[i]=this.target[i]
     q[6]=0.04; q[7]=0.04
     this.accumulator=0
     this.mujoco.mj_forward(this.model,this.data)
   }
+  emergencyStop() { if(this.safetyState==='NORMAL'){this.safetyState='EMERGENCY_STOP';this.safetyReason='OPERATOR EMERGENCY STOP';this.target=Array.from({length:6},(_,i)=>Number((this.data.qpos as Float64Array)[i])*180/Math.PI)} }
   dispose() { if(this.disposed)return; this.disposed=true; this.data?.delete(); this.model?.delete() }
 }
