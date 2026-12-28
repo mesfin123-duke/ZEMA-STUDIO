@@ -9,6 +9,13 @@ export type UR5PhysicsTelemetry = {
   gripperOpening: number
   gripperForces: number[]
   objectPosition: [number, number, number]
+  toolForce: [number, number, number]
+  toolTorque: [number, number, number]
+  leftPadForce: number
+  rightPadForce: number
+  graspQuality: number
+  graspStatus: 'NO_CONTACT' | 'SINGLE_CONTACT' | 'UNBALANCED' | 'STABLE_GRASP'
+  graspStableSeconds: number
 }
 
 const UR5_CB3_MJCF = `
@@ -46,16 +53,16 @@ const UR5_CB3_MJCF = `
                   <geom type="cylinder" size="0.041 0.041" euler="0 90 0" mass="0.65" rgba="0.15 0.48 0.55 1"/>
                   <geom name="tool_flange" type="cylinder" size="0.038 0.025" pos="0 0 0.04115" mass="0.25" rgba="0.85 0.57 0.20 1"/>
                   <body name="gripper_mount" pos="0 0 0.075">
-                    <geom name="gripper_palm" type="box" size="0.055 0.038 0.018" mass="0.18" rgba="0.18 0.34 0.42 1"/>
+                    <geom name="gripper_palm" type="box" size="0.055 0.038 0.018" mass="0.18" rgba="0.18 0.34 0.42 1"/><site name="tool_ft_site" pos="0 0 0.018" size="0.006" rgba="0.2 0.9 0.7 0.3"/>
                     <body name="left_finger" pos="-0.035 0 -0.025">
                       <joint name="left_finger_slide" type="slide" axis="-1 0 0" range="0 0.04" damping="3" armature="0.01"/>
                       <geom name="left_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
-                      <geom name="left_finger_pad" type="box" pos="0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
+                      <geom name="left_finger_pad" type="box" pos="0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/><site name="left_pad_site" pos="0.006 0 -0.027" size="0.006"/>
                     </body>
                     <body name="right_finger" pos="0.035 0 -0.025">
                       <joint name="right_finger_slide" type="slide" axis="1 0 0" range="0 0.04" damping="3" armature="0.01"/>
                       <geom name="right_finger_geom" type="box" size="0.008 0.018 0.045" mass="0.09" rgba="0.72 0.78 0.82 1"/>
-                      <geom name="right_finger_pad" type="box" pos="-0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/>
+                      <geom name="right_finger_pad" type="box" pos="-0.006 0 -0.027" size="0.004 0.016 0.018" mass="0.015" friction="2.0 0.08 0.01" rgba="0.12 0.72 0.62 1"/><site name="right_pad_site" pos="-0.006 0 -0.027" size="0.006"/>
                     </body>
                   </body>
                 </body>
@@ -90,7 +97,7 @@ export class ZemaMuJoCoUR5 {
   private target: number[]
   private gripperTarget = 0.04
   private accumulator = 0
-  private disposed = false
+  private disposed = false\n  private graspStableSeconds = 0
   private constructor(m: any, model: any, data: any, initial: number[]) {
     this.mujoco=m; this.model=model; this.data=data
     this.target=initial.map(v=>v*Math.PI/180)
@@ -127,7 +134,7 @@ export class ZemaMuJoCoUR5 {
     const q=this.data.qpos as Float64Array, v=this.data.qvel as Float64Array, f=this.data.actuator_force as Float64Array
     // MJCF body order: world=0, robot hierarchy=1..10, grasp_test_object=11.
     // MuJoCo is Z-up; convert the free body's world position to Three.js Y-up.
-    const xpos=this.data.xpos as Float64Array
+    const xpos=this.data.xpos as Float64Array\n    const sensor=this.data.sensordata as Float64Array\n    const toolForce:[number,number,number]=[Number(sensor[0]??0),Number(sensor[1]??0),Number(sensor[2]??0)]\n    const toolTorque:[number,number,number]=[Number(sensor[3]??0),Number(sensor[4]??0),Number(sensor[5]??0)]\n    const leftPadForce=Math.abs(Number(sensor[6]??0)), rightPadForce=Math.abs(Number(sensor[7]??0))\n    const smaller=Math.min(leftPadForce,rightPadForce), larger=Math.max(leftPadForce,rightPadForce)\n    const graspQuality=larger>0.2?clamp(smaller/larger,0,1):0\n    const bilateral=leftPadForce>0.2&&rightPadForce>0.2\n    const balanced=bilateral&&graspQuality>=0.35\n    this.graspStableSeconds=balanced?this.graspStableSeconds+count*dt:0\n    const graspStatus:UR5PhysicsTelemetry['graspStatus']=!bilateral?(leftPadForce>0.2||rightPadForce>0.2?'SINGLE_CONTACT':'NO_CONTACT'):(balanced&&this.graspStableSeconds>=0.5?'STABLE_GRASP':'UNBALANCED')
     const objectPosition:[number,number,number]=[Number(xpos[33]??0),Number(xpos[35]??0),-Number(xpos[34]??0)]
     return {
       joints:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
@@ -137,7 +144,7 @@ export class ZemaMuJoCoUR5 {
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
         gripperOpening:50+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
-        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition
+        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds
       }
     }
   }
