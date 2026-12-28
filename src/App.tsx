@@ -41,7 +41,7 @@ const ur5PythonExample = [
   '        break',
   '    else:',
   '        await wait(0.1)',
-].join('\\n')
+].join('\n')
 
 function Scene({ joints, model, target, robotKind, mobilePose, lidarReadings, navigationPath, dynamicObstacles, gripperOpen, graspObjectPosition, conveyorPackagePosition, conveyorRunning, conveyorSpeed }: { joints: number[]; model: LoadedURDF | null; target: [number, number, number]; robotKind: RobotKind; mobilePose: MobilePose; lidarReadings: LidarReading[]; navigationPath: NavigationPoint[]; dynamicObstacles: DynamicObstacle[]; gripperOpen: boolean; graspObjectPosition: [number, number, number]; conveyorPackagePosition: [number,number,number]; conveyorRunning: boolean; conveyorSpeed: number }) {
   return <>
