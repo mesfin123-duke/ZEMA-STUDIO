@@ -344,3 +344,14 @@ log("Grasp state: " + grasp["graspStatus"])
 - Python APIs: `conveyor_start()`, `conveyor_stop()`, and `conveyor_set_speed(0.12)` (metres per second).
 - The moving package is classified as an intended grasp contact when contacted by either gripper pad; other robot/package contacts are treated as unintended object collisions by the existing protective-stop demonstration logic.
 - This phase models one moving package and one straight conveyor. It does not implement a true moving belt contact surface, conveyor encoder feedback, multiple package queues, PLC integration, safety-rated zones, or physical hardware control. Validate MuJoCo browser behavior before relying on simulation results.
+
+
+## Phase 2.9 — Intelligent Production Line and Sensor Integration
+
+- Adds three virtual photoelectric beam sensors at the conveyor infeed, robot pickup station and conveyor exit. Beam state is derived from the MuJoCo package position and package footprint.
+- Assigns an incrementing package ID when a package crosses the infeed sensor and tracks active, detected and completed package totals.
+- Automatic production mode starts the conveyor and latches a stop when the package reaches the pickup sensor. The operator or Python program can record a completed sort to bin A or B and resume the conveyor.
+- The production panel displays optical sensor states, package ID, detected/completed totals, bin counts and current/last cycle-time values.
+- Python APIs: `production_start()`, `production_resume()`, `production_complete("A")` or `production_complete("B")`. Existing conveyor APIs remain available.
+- Sorting is currently a production-recording/routing decision only. It does not physically move the package to separate bins or autonomously execute a UR5 pick-and-place trajectory. The photoelectric sensors are ideal position triggers, not optical ray sensors with noise, latency or real hardware I/O.
+- This is a single-package recirculating conveyor demonstration, not a validated PLC-controlled production line or safety-rated system.
