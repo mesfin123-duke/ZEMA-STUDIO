@@ -1,3 +1,12 @@
+## Phase 1.8.4 — dynamic obstacle detection and real-time replanning
+
+- Added two deterministic moving obstacles (a moving cart and moving pallet) with time-based positions and velocity estimates, rendered in amber in the 3D scene.
+- Dynamic obstacle footprints are included in the mobile robot's collision checks and in the 36-beam LiDAR and front ultrasonic raycasts.
+- A* planning now accepts the current moving-obstacle snapshot and inflates each footprint by the robot radius plus the existing clearance margin.
+- During autonomous navigation, the controller checks the remaining route against moving obstacles and replans from the robot's current odometry to the original goal when the route becomes obstructed. Replanning is rate-limited to avoid repeated grid searches every frame.
+- If no safe replacement route is available, navigation enters the blocked state and stops the wheel command. Python `lidar_scan()` and `ultrasonic_read()` also include the current moving obstacles.
+- Scope: this is deterministic, time-driven 2D obstacle motion and snapshot-based A* replanning. It is not camera/real-world detection, SLAM, probabilistic tracking, predictive trajectory planning, multi-agent coordination, or MuJoCo physics.
+
 ## Phase 1.8.3 — autonomous navigation engine
 
 - Added an A* planner on an 8-connected 5 cm occupancy grid for the built-in differential-drive robot.
