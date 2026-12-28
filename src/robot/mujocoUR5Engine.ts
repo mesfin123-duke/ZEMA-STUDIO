@@ -326,7 +326,12 @@ export class ZemaMuJoCoUR5 {
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
         gripperOpening:50+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
-        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, conveyorPackagePosition, conveyorRunning:this.conveyorRunning, conveyorSpeed:this.conveyorSpeed, safetyState:this.safetyState, safetyReason:this.safetyReason, peakJointSpeed, peakJointTorque, toolForceMagnitude, toolTorqueMagnitude, selfCollisionCount, environmentCollisionCount, workcellCollisionCount, objectCollisionCount, intendedGraspContacts, collisionEvents
+        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, conveyorPackagePosition, conveyorRunning:this.conveyorRunning, conveyorSpeed:this.conveyorSpeed,
+        opticalInfeed:this.opticalInfeed, opticalPickup:this.opticalPickup, opticalExit:this.opticalExit,
+        productionAuto:this.productionAuto, packagesDetected:this.packagesDetected, packagesCompleted:this.packagesCompleted,
+        activePackageId:this.activePackageId, sortBinA:this.sortBinA, sortBinB:this.sortBinB,
+        cycleTime:this.activePackageId>0?Math.max(0,Number(this.data.time)-this.packageCycleStart):0,
+        lastCycleTime:this.lastCycleTime, sortingDestination:this.sortingDestination, safetyState:this.safetyState, safetyReason:this.safetyReason, peakJointSpeed, peakJointTorque, toolForceMagnitude, toolTorqueMagnitude, selfCollisionCount, environmentCollisionCount, workcellCollisionCount, objectCollisionCount, intendedGraspContacts, collisionEvents
       }
     }
   }
