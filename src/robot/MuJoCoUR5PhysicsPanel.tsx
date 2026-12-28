@@ -6,10 +6,11 @@ type Props = {
   joints: number[]
   gripperOpen: boolean
   onJoints: (values: number[]) => void
+  onObjectPosition: (position: [number, number, number]) => void
   onRunningChange: (running: boolean) => void
 }
 
-export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onRunningChange}:Props) {
+export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onRunningChange}:Props) {
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
@@ -37,14 +38,14 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
           engine.setGripperOpening(gripperOpenRef.current?1:0)
           const result=engine.step(dt)
           lastPhysicsOutputRef.current=result.joints
-          onJoints(result.joints);setTelemetry(result.telemetry)
+          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);setTelemetry(result.telemetry)
         }
         previous=now;frame=requestAnimationFrame(animate)
       }
       frame=requestAnimationFrame(animate)
     }).catch(reason=>{if(!cancelled){setError(reason instanceof Error?reason.message:String(reason));setStatus('MuJoCo failed to initialize')}})
     return ()=>{cancelled=true;cancelAnimationFrame(frame);runningRef.current=false;setRunning(false);onRunningChange(false);engine?.dispose();engineRef.current=null}
-  },[active,onJoints,onRunningChange])
+  },[active,onJoints,onObjectPosition,onRunningChange])
   const toggle=()=>{const next=!runningRef.current;runningRef.current=next;setRunning(next);onRunningChange(next);setStatus(next?'UR5 + gripper contact dynamics running':'Physics paused')}
   const reset=()=>{engineRef.current?.reset(targetRef.current);setTelemetry(null);setStatus('Arm and gripper physics state reset')}
   if(!active)return null
