@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { calculateUR5 } from './ur5Kinematics'
 
-type Props = { joints: number[] }
+type Props = { joints: number[]; gripperOpen?: boolean }
 
 const COLORS = {
   base: '#263746',
@@ -76,7 +76,7 @@ function JointHousing({ position, radius, index }: {
   </group>
 }
 
-export default function RobotArm({ joints }: Props) {
+export default function RobotArm({ joints, gripperOpen = true }: Props) {
   const model = useMemo(() => calculateUR5(joints), [joints])
   const points = model.jointOrigins
 
@@ -126,6 +126,31 @@ export default function RobotArm({ joints }: Props) {
         <cylinderGeometry args={[0.012, 0.012, 0.006, 24]} />
         <meshStandardMaterial color={COLORS.accent} metalness={0.5} roughness={0.3} />
       </mesh>
+      {/* Visual parallel-jaw gripper attached to the UR5 tool flange. */}
+      <group position={[0, 0.065, 0]}>
+        <mesh position={[0, 0.018, 0]} castShadow>
+          <boxGeometry args={[0.105, 0.035, 0.09]} />
+          <meshStandardMaterial color="#344958" metalness={0.72} roughness={0.28} />
+        </mesh>
+        <mesh position={[0, 0.041, 0]} castShadow>
+          <boxGeometry args={[0.075, 0.012, 0.07]} />
+          <meshStandardMaterial color="#16b7a5" metalness={0.55} roughness={0.3} />
+        </mesh>
+        {[-1, 1].map(side => <group key={side} position={[side * (gripperOpen ? 0.052 : 0.027), 0.078, 0]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.018, 0.085, 0.025]} />
+            <meshStandardMaterial color="#aeb9c2" metalness={0.65} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, -0.034, 0.012]} castShadow>
+            <boxGeometry args={[0.02, 0.018, 0.045]} />
+            <meshStandardMaterial color="#263746" metalness={0.35} roughness={0.55} />
+          </mesh>
+          <mesh position={[0, -0.04, 0.012]}>
+            <boxGeometry args={[0.021, 0.008, 0.045]} />
+            <meshStandardMaterial color="#16b7a5" roughness={0.65} />
+          </mesh>
+        </group>)}
+      </group>
     </group>
     <axesHelper args={[0.13]} position={model.endEffector} />
   </group>
