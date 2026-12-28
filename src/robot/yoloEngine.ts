@@ -50,6 +50,7 @@ function nonMaximumSuppression(items: Candidate[], threshold: number) {
 export async function createYoloSession(modelBytes: ArrayBuffer): Promise<YoloModel> {
   const ort=await import('onnxruntime-web')
   ort.env.wasm.numThreads=1
+  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/'
   return ort.InferenceSession.create(modelBytes,{ executionProviders:['wasm'], graphOptimizationLevel:'all' })
 }
 
