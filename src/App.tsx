@@ -14,6 +14,7 @@ import { getDynamicObstacles, type DynamicObstacle } from './robot/dynamicObstac
 import MobileCameraPanel from './robot/MobileCameraPanel'
 import MuJoCoPhysicsPanel from './robot/MuJoCoPhysicsPanel'
 import MuJoCoUR5PhysicsPanel from './robot/MuJoCoUR5PhysicsPanel'
+import TrajectoryPanel, { type TrajectoryRequest } from './robot/TrajectoryPanel'
 import type { CameraTrack } from './robot/cameraVisionEngine'
 import type { YoloDetection } from './robot/yoloEngine'
 import DynamicEnvironmentObjects from './robot/DynamicEnvironmentObjects'
@@ -48,6 +49,8 @@ function Scene({ joints, model, target, robotKind, mobilePose, lidarReadings, na
 
 export default function App() {
   const [joints, setJoints] = useState(initial)
+  const [trajectoryRequest, setTrajectoryRequest] = useState<TrajectoryRequest | null>(null)
+  const trajectoryRequestId = useRef(0)
   const [robotKind, setRobotKind] = useState<RobotKind>('ur5')
   const [gripperOpen, setGripperOpen] = useState(true)
   const [mobilePose, setMobilePose] = useState<MobilePose>(resetMobilePose)
@@ -268,7 +271,7 @@ export default function App() {
     const log = (message: string) => setPythonOutput(old => old + message + (message.endsWith('\n') ? '' : '\n'))
     try {
       await runPythonProgram(pythonCode, {
-        moveJoints: (angles) => { if (model) { log('Imported URDF joint control is not wired to Python yet.'); return }; const next = Array.from({length: activeNames.length}, (_,i) => Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angles[i] ?? joints[i] ?? 0)))); setJoints(next); if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 } },
+        moveJoints: (angles) => { if (model) { log('Imported URDF joint control is not wired to Python yet.'); return }; const next = Array.from({length: activeNames.length}, (_,i) => Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angles[i] ?? joints[i] ?? 0)))); if (robotKind === 'ur5' && next.length === 6) { setTrajectoryRequest({ id: ++trajectoryRequestId.current, target: next }); log('UR5 joint trajectory queued.'); return }; setJoints(next); if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 } },
         setJoint: (index, angle) => { if (index < 0 || index >= activeNames.length) { log('Joint index out of range.'); return }; setJoints(old => { const next = old.map((v,i) => i === index ? Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angle))) : v); if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 }; return next }) },
         setGripper: (opening) => { if (robotKind !== 'ur5' || model) { log('The built-in UR5 CB3 gripper is available only on the built-in UR5.'); return }; const open = Number(opening) >= 0.5; setGripperOpen(open); log(open ? 'Gripper opened.' : 'Gripper closed.') },
         moveLinear: (x,y,z) => { if (robotKind !== 'ur5' || model) { log('move_linear is currently available for the built-in UR5 only.'); return }; const result = solveUR5PositionIK({x:Number(x),y:Number(y),z:Number(z)}, joints); setJoints(result.joints); log('IK ' + (result.converged ? 'converged' : 'best effort') + ' · error ' + (result.error*1000).toFixed(1) + ' mm') },
@@ -325,6 +328,7 @@ export default function App() {
         <small className="eyebrow">INSPECTOR</small><h2>{model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential Drive'}</h2>
         <MobileCameraPanel active={robotKind === 'mobile' && !model} pose={mobilePose} obstacles={dynamicObstacles} onTracks={handleCameraTracks} onYoloDetections={handleYoloDetections}/>
         <MuJoCoPhysicsPanel active={robotKind === 'mobile' && !model} wheelSpeeds={[wheelCommand.current.left, wheelCommand.current.right]} onPose={handlePhysicsPose} onRunningChange={handlePhysicsRunning}/>
+        <TrajectoryPanel active={robotKind === 'ur5' && !model} joints={joints} request={trajectoryRequest} onJoints={setJoints}/>
         <MuJoCoUR5PhysicsPanel active={robotKind === 'ur5' && !model} joints={joints} onJoints={handleUR5PhysicsJoints} onRunningChange={handleUR5PhysicsRunning}/>
         {!model && robotKind === 'ur5' && <section><h3>PARALLEL GRIPPER</h3><p>State <b className={gripperOpen ? 'good' : ''}>{gripperOpen ? 'OPEN' : 'CLOSED'}</b></p><div style={{display:'flex',gap:7}}><button className="secondary" onClick={() => setGripperOpen(true)} disabled={gripperOpen}>Open gripper</button><button className="run" onClick={() => setGripperOpen(false)} disabled={!gripperOpen}>Close gripper</button></div><p style={{color:'#849aa8',lineHeight:1.45}}>Two-finger visual gripper attached to the tool flange. Jaw motion is simulated visually; object grasping and force/contact physics are not yet implemented.</p></section>}
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
