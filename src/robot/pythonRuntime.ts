@@ -33,6 +33,7 @@ export type PythonRobotBridge = {
   moveJoints: (angles: number[]) => void
   setJoint: (index: number, angle: number) => void
   moveLinear: (x: number, y: number, z: number) => void
+  setGripper: (opening: number) => void
   log: (message: string) => void
   wait: (seconds: number) => Promise<void>
   drive: (left: number, right: number) => void
@@ -54,6 +55,7 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
   pyodide.globals.set('zemaMoveJoints', (values: any) => bridge.moveJoints(values?.toJs ? Array.from(values.toJs()) : Array.from(values)))
   pyodide.globals.set('zemaSetJoint', bridge.setJoint)
   pyodide.globals.set('zemaMoveLinear', bridge.moveLinear)
+  pyodide.globals.set('zemaSetGripper', bridge.setGripper)
   pyodide.globals.set('zemaWait', bridge.wait)
   pyodide.globals.set('zemaDrive', bridge.drive)
   pyodide.globals.set('zemaReadOdometry', bridge.readOdometry)
@@ -79,6 +81,17 @@ def move_linear(x, y, z):
     """Set a Cartesian target in metres (UR5 only)."""
     check_stop()
     zemaMoveLinear(x, y, z)
+def set_gripper(opening):
+    """Set parallel gripper opening: 1.0 fully open, 0.0 closed."""
+    check_stop()
+    value = max(0.0, min(1.0, float(opening)))
+    zemaSetGripper(value)
+def gripper_open():
+    """Open the UR5 parallel gripper."""
+    set_gripper(1.0)
+def gripper_close():
+    """Close the UR5 parallel gripper."""
+    set_gripper(0.0)
 def log(message):
     print(message)
 async def wait(seconds):
