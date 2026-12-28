@@ -369,7 +369,20 @@ export default function App() {
     const log = (message: string) => setPythonOutput(old => old + message + (message.endsWith('\n') ? '' : '\n'))
     try {
       await runPythonProgram(pythonCode, {
-        moveJoints: (angles) => { if (model) { log('Imported URDF joint control is not wired to Python yet.'); return }; if (robotKind === 'ur5' && activeNames.length === 6) { const target = Array.from({length: 6}, (_,i) => Number(angles[i] ?? joints[i] ?? 0)); setTrajectoryRequest({ id: ++trajectoryRequestId.current, target }); log('UR5 joint trajectory queued for limit validation.'); return }; const next = Array.from({length: activeNames.length}, (_,i) => Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angles[i] ?? joints[i] ?? 0)))); setJoints(next); if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 } },
+        moveJoints: (angles) => {
+          if (model) { log('Python joint control for imported URDF models is not enabled yet.'); return }
+          if (!Array.isArray(angles) || angles.length < activeNames.length) { log('move_joints requires at least ' + activeNames.length + ' numeric joint values.'); return }
+          const current = jointsRef.current
+          const next = Array.from({ length: activeNames.length }, (_, i) => {
+            const value = Number(angles[i])
+            if (!Number.isFinite(value)) throw new Error('Joint ' + i + ' target is not a finite number.')
+            return Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], value))
+          })
+          setRunning(false)
+          setJoints(next)
+          if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 }
+          log('Python applied ' + next.length + ' joint targets: [' + next.map(v => v.toFixed(1)).join(', ') + '] degrees.')
+        },
         setJoint: (index, angle) => { if (index < 0 || index >= activeNames.length) { log('Joint index out of range.'); return }; setJoints(old => { const next = old.map((v,i) => i === index ? Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angle))) : v); if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 }; return next }) },
         setGripper: (opening) => { if (robotKind !== 'ur5' || model) { log('The built-in UR5 CB3 gripper is available only on the built-in UR5.'); return }; const open = Number(opening) >= 0.5; setGripperOpen(open); log(open ? 'Gripper opened.' : 'Gripper closed.') },
         moveLinear: (x,y,z) => { if (robotKind !== 'ur5' || model) { log('move_linear is currently available for the built-in UR5 only.'); return }; const result = solveUR5PositionIK({x:Number(x),y:Number(y),z:Number(z)}, joints); setJoints(result.joints); log('IK ' + (result.converged ? 'converged' : 'best effort') + ' · error ' + (result.error*1000).toFixed(1) + ' mm') },
