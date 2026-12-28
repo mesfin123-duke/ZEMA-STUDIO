@@ -29,6 +29,9 @@ export type UR5PhysicsTelemetry = {
   objectCollisionCount: number
   intendedGraspContacts: number
   collisionEvents: Array<{kind:string;geomA:string;geomB:string;penetration:number}>
+  conveyorPackagePosition: [number,number,number]
+  conveyorRunning: boolean
+  conveyorSpeed: number
 }
 
 const UR5_CB3_MJCF = `
@@ -86,7 +89,7 @@ const UR5_CB3_MJCF = `
         </body>
       </body>
     </body>
-    <body name="grasp_test_object" pos="0 -0.42 0.035">
+    <body name="conveyor_package" pos="-0.58 -0.72 0.245">\n      <freejoint name="conveyor_package_free"/>\n      <geom name="conveyor_package_geom" type="box" size="0.055 0.055 0.045" mass="0.25" friction="1.8 0.08 0.01" rgba="0.91 0.48 0.16 1"/>\n    </body>\n    <body name="grasp_test_object" pos="0 -0.42 0.035">
       <freejoint name="object_free"/>
       <geom name="grasp_test_object_geom" type="box" size="0.03 0.03 0.03" mass="0.12" friction="1.4 0.06 0.006" rgba="0.95 0.58 0.19 1"/>
     </body>
@@ -127,14 +130,14 @@ export class ZemaMuJoCoUR5 {
   private geomNames = new Map<number,string>()
   private groundGeomId = -1
   private objectGeomId = -1
-  private workcellGeomIds = new Set<number>()
+  private workcellGeomIds = new Set<number>()\n  private conveyorPackageGeomId = -1\n  private conveyorPackageQposAdr = -1\n  private conveyorPackageDofAdr = -1\n  private conveyorRunning = false\n  private conveyorSpeed = 0.12
   private safetyLimits = { toolForce: 150, toolTorque: 25, jointTorque: 110, jointSpeed: 220, gripperForce: 32, contactPairs: 14 }
   private constructor(m: any, model: any, data: any, initial: number[]) {
     this.mujoco=m; this.model=model; this.data=data
     const resolveGeomId=(name:string):number=>Number(this.mujoco.mj_name2id(this.model,this.mujoco.mjtObj.mjOBJ_GEOM.value,name))
     for(const name of ROBOT_GEOM_NAMES){const id=resolveGeomId(name);if(id>=0)this.geomNames.set(id,name)}
     this.groundGeomId=resolveGeomId('ground')
-    this.objectGeomId=resolveGeomId('grasp_test_object_geom')
+    this.objectGeomId=resolveGeomId('grasp_test_object_geom')\n    this.conveyorPackageGeomId=resolveGeomId('conveyor_package_geom')\n    const packageJointId=Number(this.mujoco.mj_name2id(this.model,this.mujoco.mjtObj.mjOBJ_JOINT.value,'conveyor_package_free'))\n    if(packageJointId<0)throw new Error('MuJoCo conveyor package free joint was not found.')\n    this.conveyorPackageQposAdr=Number(this.model.jnt_qposadr[packageJointId])\n    this.conveyorPackageDofAdr=Number(this.model.jnt_dofadr[packageJointId])
     for(const name of WORKCELL_GEOM_NAMES){const id=resolveGeomId(name);if(id>=0){this.workcellGeomIds.add(id);this.geomNames.set(id,name)}}
     this.target=initial.map(v=>v*Math.PI/180)
   }
@@ -152,7 +155,7 @@ export class ZemaMuJoCoUR5 {
   setTargets(degrees: number[]) {
     this.target = Array.from({length:6},(_,i)=>clamp(Number(degrees[i] ?? 0)*Math.PI/180,-2*Math.PI,2*Math.PI))
   }
-  setGripperOpening(opening: number) { this.gripperTarget = clamp(Number(opening),0,1)*0.04 }
+  setGripperOpening(opening: number) { this.gripperTarget = clamp(Number(opening),0,1)*0.04 }\n  setConveyorRunning(running: boolean) { this.conveyorRunning = Boolean(running) }\n  setConveyorSpeed(speed: number) { this.conveyorSpeed = clamp(Number(speed),0,0.35) }
   step(delta: number): { joints: number[]; telemetry: UR5PhysicsTelemetry } {
     if (this.disposed) throw new Error('MuJoCo UR5 simulation has been disposed.')
     this.accumulator += clamp(delta,0,0.05)
@@ -161,7 +164,7 @@ export class ZemaMuJoCoUR5 {
     while(this.accumulator>=dt && count<25) {
       const q=this.data.qpos as Float64Array
       const v=this.data.qvel as Float64Array
-      for(let i=0;i<6;i++) this.data.ctrl[i]=this.safetyState==='NORMAL'?clamp(55*(this.target[i]-q[i])-8*v[i],-120,120):0
+      for(let i=0;i<6;i++) this.data.ctrl[i]=this.safetyState==='NORMAL'?clamp(55*(this.target[i]-q[i])-8*v[i],-120,120):0\n      const packageHeight=Number(q[this.conveyorPackageQposAdr+2]??0)\n      v[this.conveyorPackageDofAdr]=this.conveyorRunning&&packageHeight<0.45?this.conveyorSpeed:0
       this.data.ctrl[6]=this.gripperTarget
       this.data.ctrl[7]=this.gripperTarget
       this.mujoco.mj_step(this.model,this.data)
@@ -181,7 +184,7 @@ export class ZemaMuJoCoUR5 {
     const balanced=bilateral&&graspQuality>=0.35
     this.graspStableSeconds=balanced?this.graspStableSeconds+count*dt:0
     const graspStatus:UR5PhysicsTelemetry['graspStatus']=!bilateral?(leftPadForce>0.2||rightPadForce>0.2?'SINGLE_CONTACT':'NO_CONTACT'):(balanced&&this.graspStableSeconds>=0.5?'STABLE_GRASP':'UNBALANCED')
-    const objectPosition:[number,number,number]=[Number(xpos[33]??0),Number(xpos[35]??0),-Number(xpos[34]??0)]
+    const objectPosition:[number,number,number]=[Number(xpos[33]??0),Number(xpos[35]??0),-Number(xpos[34]??0)]\n    const packageQ=this.data.qpos as Float64Array\n    const conveyorPackagePosition:[number,number,number]=[Number(packageQ[this.conveyorPackageQposAdr]??-0.58),Number(packageQ[this.conveyorPackageQposAdr+2]??0.245),-Number(packageQ[this.conveyorPackageQposAdr+1]??-0.72)]
     const peakJointSpeed=Math.max(...Array.from({length:6},(_,i)=>Math.abs(v[i]*180/Math.PI)))
     const peakJointTorque=Math.max(...Array.from({length:6},(_,i)=>Math.abs(Number(f[i]??0))))
     const toolForceMagnitude=Math.hypot(...toolForce), toolTorqueMagnitude=Math.hypot(...toolTorque)
@@ -194,10 +197,10 @@ export class ZemaMuJoCoUR5 {
         if(!contact)continue
         const idA=Number(contact.geom1 ?? contact.geom?.[0] ?? -1)
         const idB=Number(contact.geom2 ?? contact.geom?.[1] ?? -1)
-        const nameA=this.geomNames.get(idA) ?? (idA===this.groundGeomId?'ground':idA===this.objectGeomId?'grasp_test_object_geom':`geom_${idA}`)
-        const nameB=this.geomNames.get(idB) ?? (idB===this.groundGeomId?'ground':idB===this.objectGeomId?'grasp_test_object_geom':`geom_${idB}`)
+        const nameA=this.geomNames.get(idA) ?? (idA===this.groundGeomId?'ground':idA===this.objectGeomId?'grasp_test_object_geom':idA===this.conveyorPackageGeomId?'conveyor_package_geom':`geom_${idA}`)
+        const nameB=this.geomNames.get(idB) ?? (idB===this.groundGeomId?'ground':idB===this.objectGeomId?'grasp_test_object_geom':idB===this.conveyorPackageGeomId?'conveyor_package_geom':`geom_${idB}`)
         const robotA=this.geomNames.has(idA),robotB=this.geomNames.has(idB)
-        const objectA=idA===this.objectGeomId,objectB=idB===this.objectGeomId
+        const objectA=idA===this.objectGeomId||idA===this.conveyorPackageGeomId,objectB=idB===this.objectGeomId||idB===this.conveyorPackageGeomId
         const groundA=idA===this.groundGeomId,groundB=idB===this.groundGeomId
         const workcellA=this.workcellGeomIds.has(idA),workcellB=this.workcellGeomIds.has(idB)
         let kind:string|null=null
@@ -231,18 +234,17 @@ export class ZemaMuJoCoUR5 {
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
         gripperOpening:50+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
-        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, safetyState:this.safetyState, safetyReason:this.safetyReason, peakJointSpeed, peakJointTorque, toolForceMagnitude, toolTorqueMagnitude, selfCollisionCount, environmentCollisionCount, workcellCollisionCount, objectCollisionCount, intendedGraspContacts, collisionEvents
+        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, conveyorPackagePosition, conveyorRunning:this.conveyorRunning, conveyorSpeed:this.conveyorSpeed, safetyState:this.safetyState, safetyReason:this.safetyReason, peakJointSpeed, peakJointTorque, toolForceMagnitude, toolTorqueMagnitude, selfCollisionCount, environmentCollisionCount, workcellCollisionCount, objectCollisionCount, intendedGraspContacts, collisionEvents
       }
     }
   }
   reset(degrees: number[]) {
     this.mujoco.mj_resetData(this.model,this.data)
     this.target=Array.from({length:6},(_,i)=>clamp(Number(degrees[i]??0)*Math.PI/180,-2*Math.PI,2*Math.PI))
-    this.gripperTarget=0.04
-    this.safetyState='NORMAL'; this.safetyReason=''; this.graspStableSeconds=0
+    this.gripperTarget=0.04\n    this.conveyorRunning=false;this.conveyorSpeed=0.12\n    this.safetyState='NORMAL'; this.safetyReason=''; this.graspStableSeconds=0
     const q=this.data.qpos as Float64Array
     for(let i=0;i<6;i++) q[i]=this.target[i]
-    q[6]=0.04; q[7]=0.04
+    q[6]=0.04; q[7]=0.04\n    q[this.conveyorPackageQposAdr]=-0.58;q[this.conveyorPackageQposAdr+1]=-0.72;q[this.conveyorPackageQposAdr+2]=0.245\n    q[this.conveyorPackageQposAdr+3]=1;q[this.conveyorPackageQposAdr+4]=0;q[this.conveyorPackageQposAdr+5]=0;q[this.conveyorPackageQposAdr+6]=0
     this.accumulator=0
     this.mujoco.mj_forward(this.model,this.data)
   }
