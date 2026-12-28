@@ -56,6 +56,8 @@ self.onmessage = async event => {
     runtime.globals.set("zemaProductionStart", () => command("productionStart"));
     runtime.globals.set("zemaProductionResume", () => command("productionResume"));
     runtime.globals.set("zemaProductionComplete", destination => command("productionComplete", [String(destination)]));
+    runtime.globals.set("zemaPickAndPlace", destination => command("pickAndPlace", [String(destination)]));
+    runtime.globals.set("zemaCancelPickAndPlace", () => command("cancelPickAndPlace"));
     await runtime.runPythonAsync(`
 def move_joints(angles):
     """Set all robot joints in degrees, or wheel inputs for mobile robot."""
@@ -135,6 +137,14 @@ def production_start():
 def production_resume():
     """Resume conveyor after the robot has handled the package."""
     zemaProductionResume()
+def pick_and_place(destination="A"):
+    """Run the built-in UR5 pick, grasp, lift and place sequence to destination A or B."""
+    if str(destination).upper() not in ("A", "B"):
+        raise ValueError("destination must be 'A' or 'B'")
+    zemaPickAndPlace(str(destination).upper())
+def cancel_pick_and_place():
+    """Cancel the active pick-and-place sequence and stop the conveyor."""
+    zemaCancelPickAndPlace()
 def production_complete(destination="A"):
     """Record the package as sorted to bin A or B, then resume conveyor."""
     if str(destination).upper() not in ("A", "B"):
