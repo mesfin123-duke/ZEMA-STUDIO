@@ -72,11 +72,10 @@ export default function App() {
       const now = performance.now()
       const dt = Math.min((now - previous) / 1000, 0.05)
       previous = now
-      setMobilePose(pose => {
-        const result = integrateMobileWithCollisions(pose, wheelCommand.current, dt)
-        setCollisionMessage(result.collided ? 'Collision: ' + result.obstacle : 'No collision')
-        return result.pose
-      })
+      const result = integrateMobileWithCollisions(mobilePoseRef.current, wheelCommand.current, dt)
+      mobilePoseRef.current = result.pose
+      setMobilePose(result.pose)
+      setCollisionMessage(result.collided ? 'Collision: ' + result.obstacle : 'No collision')
     }, 33)
     return () => window.clearInterval(timer)
   }, [robotKind, model])
