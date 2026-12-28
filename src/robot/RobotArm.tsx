@@ -161,9 +161,7 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
       <meshStandardMaterial color={MAT.shellLight} metalness={0.42} roughness={0.34}/>
     </mesh>
 
-    {/* The DH base frame is at the top of the 120 mm floor pedestal,
-        matching the physical MuJoCo base body's world position. */}
-    <group position={[0,0.12,0]}>
+    {/* DH base frame is offset in forward kinematics to the pedestal top. */}
     {/* Six visible joint drive modules follow the DH joint axes. */}
     {p.slice(0,6).map((point,index)=><group key={index}>
       <JointModule position={point} axis={axes[index]} radius={[0.105,0.092,0.078,0.065,0.058,0.052][index]} depth={[0.085,0.082,0.074,0.062,0.055,0.05][index]}/>
@@ -185,6 +183,5 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
     </mesh>)}
     {cablePoints.slice(0,-1).map((point,index)=><CableSegment key={index} start={point} end={cablePoints[index+1]}/>)}
     <Gripper position={model.endEffector} quaternion={model.toolQuaternion} open={gripperOpen}/>
-    </group>
   </group>
 }
