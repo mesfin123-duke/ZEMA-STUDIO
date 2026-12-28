@@ -48,6 +48,7 @@ self.onmessage = async event => {
     runtime.globals.set("zemaNavigationStatus", () => snapshot.navigation);
     runtime.globals.set("zemaForceTorqueStatus", () => snapshot.forceTorque);
     runtime.globals.set("zemaSafetyStatus", () => snapshot.safety || "{}");
+    runtime.globals.set("zemaProductionStatus", () => JSON.stringify(snapshot.production || {}));
     runtime.globals.set("zemaEmergencyStop", () => command("emergencyStop"));
     runtime.globals.set("zemaConveyorStart", () => command("conveyorStart"));
     runtime.globals.set("zemaConveyorStop", () => command("conveyorStop"));
@@ -115,6 +116,10 @@ def safety_status():
 def emergency_stop():
     """Latch the UR5 simulation emergency stop. Not a physical safety function."""
     zemaEmergencyStop()
+def production_status():
+    """Read simulated optical sensors, package counts, active ID and cycle time."""
+    import json
+    return json.loads(zemaProductionStatus())
 def conveyor_start():
     """Start the built-in UR5 workcell conveyor."""
     zemaConveyorStart()
