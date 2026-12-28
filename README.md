@@ -36,6 +36,29 @@ A browser-based robotics engineering workspace built with React, TypeScript, Vit
 
 Try the sample URDF: [planar-2r.urdf](https://zema-studio.onrender.com/examples/planar-2r.urdf). Download it, then use **Import URDF** in the workspace.
 
+## Multi-robot programming workspace
+
+- Select between the built-in UR5 CB3, a two-link planar educational arm, and a differential-drive mobile robot from the Robot Library.
+- Each built-in model exposes its own joint/control sliders and scene visualization.
+- Import custom URDF models using the existing URDF import flow.
+- The Python tab loads Pyodide in the browser and provides a small robot-control API:
+  - `move_joints([...])` sets joint angles or mobile wheel inputs in degrees.
+  - `set_joint(index, angle)` changes one zero-based control input.
+  - `move_linear(x, y, z)` requests position IK for the built-in UR5 only (metres).
+  - `log(message)` writes to the simulation output.
+  - `await wait(seconds)` pauses a program without blocking the browser.
+- Python executes locally in the user's browser; the Python runtime is downloaded from jsDelivr on first use. An internet connection is required for the first launch.
+- Current limits: the built-in mobile robot is a visual differential-drive model (not yet a validated odometry/physics simulation); Python control of imported URDF joints is not connected; Python is not isolated in a worker yet, so avoid infinite loops and untrusted code. MuJoCo physics and collision simulation remain future work.
+
+Example:
+
+```python
+move_joints([0, -90, -90, -90, 90, 0])
+log("UR5 pose command sent")
+await wait(1)
+move_linear(0.35, 0.10, 0.40)
+```
+
 ## Run locally
 
 ```bash
