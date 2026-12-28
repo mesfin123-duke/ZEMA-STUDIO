@@ -62,7 +62,8 @@ function buildLinkVisuals(link: Element, unsupported: { meshes: number }) {
     } else if (cylinder) {
       const radius = Number(cylinder.getAttribute('radius') ?? 0.05)
       const length = Number(cylinder.getAttribute('length') ?? 0.1)
-      meshGeometry = new THREE.CylinderGeometry(radius, radius, length, 32)\n      meshGeometry.rotateX(Math.PI / 2)
+      meshGeometry = new THREE.CylinderGeometry(radius, radius, length, 32)
+      meshGeometry.rotateX(Math.PI / 2)
     } else if (sphere) {
       meshGeometry = new THREE.SphereGeometry(Number(sphere.getAttribute('radius') ?? 0.05), 24, 16)
     } else if (geometry.querySelector('mesh')) {
