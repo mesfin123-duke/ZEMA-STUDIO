@@ -202,6 +202,16 @@ export class ZemaMuJoCoUR5 {
   setConveyorSpeed(speed: number) { this.conveyorSpeed = clamp(Number(speed),0.02,0.30) }
   startProduction() { this.productionAuto = true; this.stationLatched = false; this.conveyorRunning = true }
   resumeProduction() { this.stationLatched = true; this.conveyorRunning = true }
+  finishProduction(destination: 'A' | 'B' = 'A') {
+    if (this.activePackageId <= 0) return false
+    this.sortingDestination = destination
+    this.packagesCompleted++
+    if (destination === 'A') this.sortBinA++; else this.sortBinB++
+    this.lastCycleTime = Math.max(0, Number(this.data.time) - this.packageCycleStart)
+    this.activePackageId = 0
+    this.stationLatched = true
+    return true
+  }
   completeProduction(destination: 'A' | 'B' = 'A') {
     if (this.activePackageId <= 0 || !this.opticalPickup) return false
     this.sortingDestination = destination
@@ -234,7 +244,7 @@ export class ZemaMuJoCoUR5 {
       this.data.ctrl[7]=this.gripperTarget
       this.mujoco.mj_step(this.model,this.data)
       const packageState=this.data.qpos as Float64Array
-      if(packageState[this.conveyorPackageQposAdr]>0.12&&packageState[this.conveyorPackageQposAdr+2]<0.45){
+      if(this.conveyorRunning&&packageState[this.conveyorPackageQposAdr]>0.12&&packageState[this.conveyorPackageQposAdr+2]<0.45){
         packageState[this.conveyorPackageQposAdr]=-0.58
         packageState[this.conveyorPackageQposAdr+1]=-0.72
         packageState[this.conveyorPackageQposAdr+2]=0.245
