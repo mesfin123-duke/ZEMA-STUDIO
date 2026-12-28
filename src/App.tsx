@@ -20,10 +20,7 @@ function Scene({ joints, model, target, robotKind }: { joints: number[]; model: 
     <directionalLight position={[5, 8, 5]} intensity={2.2} castShadow />
     <directionalLight position={[-5, 4, -4]} intensity={0.8} color="#79b9d8" />
     {model ? <primitive object={model.group} /> : <RobotModel kind={robotKind} joints={joints} />}
-    <mesh position={target}>
-      <sphereGeometry args={[0.025, 20, 16]} />
-      <meshBasicMaterial color="#ffb454" />
-    </mesh>
+    {robotKind === 'ur5' && !model && <mesh position={target}><sphereGeometry args={[0.025, 20, 16]} /><meshBasicMaterial color="#ffb454" /></mesh>}
     <Grid args={[4, 4]} cellSize={.1} cellThickness={.55} cellColor="#263747" sectionSize={.5} sectionColor="#3a5667" fadeDistance={5} infiniteGrid />
     <ContactShadows position={[0, .001, 0]} opacity={.42} scale={2.5} blur={2.5} far={1.5} />
     <Environment preset="city" />
@@ -95,7 +92,7 @@ export default function App() {
     setRunning(false)
   }
   const savePose = () => {
-    const payload = { project: 'ZEMA Studio', robot: model?.robotName ?? (robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential Drive'), units: { jointAngles: 'degrees', position: 'metres' }, joints, endEffector: position, savedAt: new Date().toISOString() }
+    const payload = { project: 'ZEMA Studio', robot: model?.robotName ?? (robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential Drive'), units: { jointAngles: 'degrees', position: 'metres' }, joints, endEffector: !model && robotKind === 'ur5' ? position : null, savedAt: new Date().toISOString() }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
@@ -159,8 +156,8 @@ export default function App() {
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
         <section><h3>ROBOT CONFIGURATION</h3><p>Robot type <b>{model ? 'URDF' : robotKind === 'ur5' ? 'UR5 CB3' : robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Degrees of freedom <b>{activeNames.length} {robotKind === 'mobile' ? 'wheel inputs' : 'joints'}</b></p><p>Kinematics <b className="good">{model ? 'URDF joints' : robotKind === 'ur5' ? 'Active · DH' : 'Visual model active'}</b></p><p>Physics <b className="pending">Not connected</b></p></section>
         <section><h3>JOINT SUMMARY</h3>{activeNames.map((n, i) => <p key={n}>J{i + 1} <small>{n}</small><b>{(joints[i] ?? 0).toFixed(1)}°</b></p>)}</section>
-        <button className="reset" onClick={() => { undoStack.current.push([...joints]); redoStack.current = []; setJoints(model ? model.joints.map(() => 0) : initial); setRunning(false) }}><RotateCcw/> Reset robot pose</button>
-        <div className="note"><Activity/><span><b>{model ? 'URDF model loaded' : 'Forward kinematics enabled'}</b><small>{model ? 'Primitive link geometry and revolute/continuous joints are supported. External mesh files and prismatic joints are not yet implemented.' : 'Joint angles are evaluated with the UR5 standard DH parameter set. The rendered links are a simplified kinematic visualization, not official CAD geometry.'}</small></span></div>{importError && <div className="import-message">{importError}</div>}
+        <button className="reset" onClick={() => { undoStack.current.push([...joints]); redoStack.current = []; setJoints(model ? model.joints.map(() => 0) : robotKind === 'ur5' ? initial : [0, 0]); setRunning(false) }}><RotateCcw/> Reset robot pose</button>
+        <div className="note"><Activity/><span><b>{model ? 'URDF model loaded' : 'Forward kinematics enabled'}</b><small>{model ? 'Primitive link geometry and revolute/continuous joints are supported. External mesh files and prismatic joints are not yet implemented.' : 'Joint angles are evaluated with the UR5 standard DH parameter set. The rendered UR5 CB3 is a procedural visual model, not official manufacturer CAD geometry.'}</small></span></div>{importError && <div className="import-message">{importError}</div>}
       </aside>
     </div>
     <footer><span>● Kinematics ready</span><span>WORLD: METRES · DEGREES</span><span>WEBGL · THREE.JS</span><span>ZEMA STUDIO © 2026</span></footer>
