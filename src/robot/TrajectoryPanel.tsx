@@ -64,10 +64,6 @@ export default function TrajectoryPanel({ active, joints, request, onJoints, onS
     if (!active || !request || request.id === lastRequestRef.current) return
     lastRequestRef.current = request.id
     try {
-      const plan = planJointTrajectory(request.target, request.target, [], [], [])
-      void plan
-    } catch { /* The validated plan below uses the current joint state. */ }
-    try {
       const plan = planJointTrajectory(joints, request.target, Array.from({ length: 6 }, () => [-360, 360] as [number, number]))
       start(plan)
     } catch (error) {
