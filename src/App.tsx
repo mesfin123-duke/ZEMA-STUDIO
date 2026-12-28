@@ -6,10 +6,11 @@ import RobotArm from './robot/RobotArm'
 import { calculateUR5 } from './robot/ur5Kinematics'
 import { applyURDFJointValues, parseURDF, type LoadedURDF } from './robot/urdfLoader'
 import { solveUR5PositionIK } from './robot/ur5InverseKinematics'
+import { UR5_CB3_SPEC } from './robot/ur5CB3'
 
 const initial = [0, -90, 0, -90, 0, 0]
 const names = ['Base rotation', 'Shoulder', 'Elbow', 'Wrist 1', 'Wrist 2', 'Wrist 3']
-const limits = [[-360, 360], [-360, 360], [-360, 360], [-360, 360], [-360, 360], [-360, 360]]
+const limits = UR5_CB3_SPEC.jointLimitsDegrees
 
 function Scene({ joints, model, target }: { joints: number[]; model: LoadedURDF | null; target: [number, number, number] }) {
   return <>
@@ -108,13 +109,13 @@ export default function App() {
   return <main className="app">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Cpu size={19}/></div><div><b>ZEMA <em>STUDIO</em></b><small>ROBOTICS WORKSPACE</small></div></div>
-      <div className="project"><i/> UR5 Kinematics Lab</div>
+      <div className="project"><i/> UR5 CB3 Kinematics Lab</div>
       <div className="actions"><button className="icon" title="Undo joint change" onClick={undo}><Undo2/></button><button className="icon" title="Redo joint change" onClick={redo}><Redo2/></button><button className="secondary" onClick={() => fileInput.current?.click()}><FolderOpen size={15}/> Import URDF</button><input ref={fileInput} type="file" accept=".urdf,.xml,text/xml" hidden onChange={e => importFile(e.target.files?.[0])}/><button className="secondary" onClick={savePose}><Save size={15}/> Export pose</button><button className="run" onClick={() => setRunning(v => !v)}>{running ? <Square size={14}/> : <Play size={14}/>} {running ? 'Pause' : 'Run'}</button></div>
     </header>
     <div className="layout">
       <aside className="left">
         <div className="label">PROJECT</div>
-        <div className="tree"><b><FolderOpen size={15}/> {model ? model.robotName : 'UR5 Kinematics Lab'}</b><span className="chosen"><Box size={15}/> {model ? model.robotName : 'UR5 Robot'} <small>{activeNames.length} DOF</small></span><span><Layers3 size={15}/> World</span><span><Activity size={15}/> Lighting</span></div>
+        <div className="tree"><b><FolderOpen size={15}/> {model ? model.robotName : 'UR5 CB3 Kinematics Lab'}</b><span className="chosen"><Box size={15}/> {model ? model.robotName : 'UR5 CB3'} <small>{activeNames.length} DOF</small></span><span><Layers3 size={15}/> World</span><span><Activity size={15}/> Lighting</span></div>
         <hr/><div className="label">ROBOT LIBRARY</div>
         <div className="library selected"><Move3D/><span><b>UR5</b><small>Universal Robots · 6 DOF</small></span><i>ACTIVE</i></div>
         <div className="library"><Box/><span><b>TurtleBot</b><small>Mobile robot · 2 DOF</small></span></div>
@@ -126,7 +127,7 @@ export default function App() {
       </aside>
       <section className="workspace">
         <div className="toolbar"><span><Move3D/> <SlidersHorizontal/> </span><b><i/> 3D VIEWPORT / PERSPECTIVE</b><button><Settings2 size={15}/> World</button></div>
-        <div className="viewport"><Canvas shadows camera={{ position: [1.8, 1.35, 2.1], fov: 42 }} dpr={[1, 2]}><Scene joints={joints} model={model} target={target}/></Canvas><div className="hud"><small>ACTIVE MODEL</small><b>{model ? model.robotName : 'UR5 · 6 AXIS ARM'}</b><span>{model ? 'Imported URDF model' : 'Standard DH forward kinematics'}</span></div><div className="viewport-status"><i/> {running ? 'SIMULATION RUNNING' : 'KINEMATICS ACTIVE'}</div></div>
+        <div className="viewport"><Canvas shadows camera={{ position: [1.8, 1.35, 2.1], fov: 42 }} dpr={[1, 2]}><Scene joints={joints} model={model} target={target}/></Canvas><div className="hud"><small>ACTIVE MODEL</small><b>{model ? model.robotName : 'UR5 CB3 · 6 AXIS ARM'}</b><span>{model ? 'Imported URDF model' : 'UR5 CB3 standard DH forward kinematics'}</span></div><div className="viewport-status"><i/> {running ? 'SIMULATION RUNNING' : 'KINEMATICS ACTIVE'}</div></div>
         <div className="bottom"><nav><button className={tab === 'joints' ? 'active' : ''} onClick={() => setTab('joints')}><SlidersHorizontal/> Joint controls</button><button className={tab === 'target' ? 'active' : ''} onClick={() => setTab('target')}><Crosshair/> XYZ target</button><button className={tab === 'console' ? 'active' : ''} onClick={() => setTab('console')}><Terminal/> Console</button><small>JOINT INPUTS IN DEGREES · MODEL DIMENSIONS IN METRES</small></nav>
           {tab === 'joints' ? <div className="joint-grid">{activeNames.map((n, i) => <label key={n}><span>{n}<b>{(joints[i] ?? 0).toFixed(1)}°</b></span><input type="range" min={activeLimits[i][0]} max={activeLimits[i][1]} step="1" value={joints[i] ?? 0} onChange={e => update(i, Number(e.target.value))}/><small>J{i + 1} · {activeLimits[i][0].toFixed(0)}° <i>{activeLimits[i][1].toFixed(0)}°</i></small></label>)}</div> : tab === 'target' ? <div className="target-panel"><div className="target-fields">{(['X', 'Y', 'Z'] as const).map((axis, index) => <label key={axis}>{axis} <small>METRES</small><input type="number" step="0.01" value={target[index]} onChange={e => setTarget(old => old.map((v, i) => i === index ? Number(e.target.value) : v) as [number, number, number])}/></label>)}</div><button className="run" onClick={solveTarget} disabled={!!model}> <Crosshair size={14}/> Solve position IK</button><span>{ikMessage}</span></div> : <div className="console"><b>FK + IK ENGINE</b> Standard Denavit–Hartenberg forward kinematics plus damped-least-squares position inverse kinematics. The IK solver controls XYZ position only; tool orientation is not constrained. Physics and collision solving are not connected yet.</div>}
         </div>
@@ -134,7 +135,7 @@ export default function App() {
       <aside className="right">
         <small className="eyebrow">INSPECTOR</small><h2>{model ? model.robotName : 'UR5 Robot'}</h2>
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section> : <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section>}
-        <section><h3>ROBOT CONFIGURATION</h3><p>Robot type <b>{model ? 'URDF' : 'UR5'}</b></p><p>Degrees of freedom <b>{activeNames.length} revolute</b></p><p>Kinematics <b className="good">{model ? 'URDF joints' : 'Active · DH'}</b></p><p>Physics <b className="pending">Not connected</b></p></section>
+        <section><h3>ROBOT CONFIGURATION</h3><p>Robot type <b>{model ? 'URDF' : 'UR5 CB3'}</b></p><p>Degrees of freedom <b>{activeNames.length} revolute</b></p><p>Kinematics <b className="good">{model ? 'URDF joints' : 'Active · DH'}</b></p><p>Physics <b className="pending">Not connected</b></p></section>
         <section><h3>JOINT SUMMARY</h3>{activeNames.map((n, i) => <p key={n}>J{i + 1} <small>{n}</small><b>{(joints[i] ?? 0).toFixed(1)}°</b></p>)}</section>
         <button className="reset" onClick={() => { undoStack.current.push([...joints]); redoStack.current = []; setJoints(model ? model.joints.map(() => 0) : initial); setRunning(false) }}><RotateCcw/> Reset robot pose</button>
         <div className="note"><Activity/><span><b>{model ? 'URDF model loaded' : 'Forward kinematics enabled'}</b><small>{model ? 'Primitive link geometry and revolute/continuous joints are supported. External mesh files and prismatic joints are not yet implemented.' : 'Joint angles are evaluated with the UR5 standard DH parameter set. The rendered links are a simplified kinematic visualization, not official CAD geometry.'}</small></span></div>{importError && <div className="import-message">{importError}</div>}
