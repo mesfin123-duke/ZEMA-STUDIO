@@ -8,6 +8,7 @@ export type UR5PhysicsTelemetry = {
   actuatorForces: number[]
   gripperOpening: number
   gripperForces: number[]
+  objectPosition: [number, number, number]
 }
 
 const UR5_CB3_MJCF = `
@@ -124,6 +125,10 @@ export class ZemaMuJoCoUR5 {
       this.accumulator-=dt; count++
     }
     const q=this.data.qpos as Float64Array, v=this.data.qvel as Float64Array, f=this.data.actuator_force as Float64Array
+    // MJCF body order: world=0, robot hierarchy=1..10, grasp_test_object=11.
+    // MuJoCo is Z-up; convert the free body's world position to Three.js Y-up.
+    const xpos=this.data.xpos as Float64Array
+    const objectPosition:[number,number,number]=[Number(xpos[33]??0),Number(xpos[35]??0),-Number(xpos[34]??0)]
     return {
       joints:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
       telemetry:{
@@ -132,7 +137,7 @@ export class ZemaMuJoCoUR5 {
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
         gripperOpening:Math.max(q[6] ?? 0,q[7] ?? 0)*1000,
-        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)]
+        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition
       }
     }
   }
