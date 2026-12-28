@@ -87,6 +87,12 @@ const UR5_CB3_MJCF = `
     <position name="left_finger_servo" joint="left_finger_slide" kp="220" kv="18" ctrllimited="true" ctrlrange="0 0.04" forcelimited="true" forcerange="-35 35"/>
     <position name="right_finger_servo" joint="right_finger_slide" kp="220" kv="18" ctrllimited="true" ctrlrange="0 0.04" forcelimited="true" forcerange="-35 35"/>
   </actuator>
+  <sensor>
+    <force name="tool_force_sensor" site="tool_ft_site"/>
+    <torque name="tool_torque_sensor" site="tool_ft_site"/>
+    <touch name="left_pad_touch" site="left_pad_site"/>
+    <touch name="right_pad_touch" site="right_pad_site"/>
+  </sensor>
 </mujoco>`
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -97,7 +103,8 @@ export class ZemaMuJoCoUR5 {
   private target: number[]
   private gripperTarget = 0.04
   private accumulator = 0
-  private disposed = false\n  private graspStableSeconds = 0
+  private disposed = false
+  private graspStableSeconds = 0
   private constructor(m: any, model: any, data: any, initial: number[]) {
     this.mujoco=m; this.model=model; this.data=data
     this.target=initial.map(v=>v*Math.PI/180)
@@ -134,7 +141,17 @@ export class ZemaMuJoCoUR5 {
     const q=this.data.qpos as Float64Array, v=this.data.qvel as Float64Array, f=this.data.actuator_force as Float64Array
     // MJCF body order: world=0, robot hierarchy=1..10, grasp_test_object=11.
     // MuJoCo is Z-up; convert the free body's world position to Three.js Y-up.
-    const xpos=this.data.xpos as Float64Array\n    const sensor=this.data.sensordata as Float64Array\n    const toolForce:[number,number,number]=[Number(sensor[0]??0),Number(sensor[1]??0),Number(sensor[2]??0)]\n    const toolTorque:[number,number,number]=[Number(sensor[3]??0),Number(sensor[4]??0),Number(sensor[5]??0)]\n    const leftPadForce=Math.abs(Number(sensor[6]??0)), rightPadForce=Math.abs(Number(sensor[7]??0))\n    const smaller=Math.min(leftPadForce,rightPadForce), larger=Math.max(leftPadForce,rightPadForce)\n    const graspQuality=larger>0.2?clamp(smaller/larger,0,1):0\n    const bilateral=leftPadForce>0.2&&rightPadForce>0.2\n    const balanced=bilateral&&graspQuality>=0.35\n    this.graspStableSeconds=balanced?this.graspStableSeconds+count*dt:0\n    const graspStatus:UR5PhysicsTelemetry['graspStatus']=!bilateral?(leftPadForce>0.2||rightPadForce>0.2?'SINGLE_CONTACT':'NO_CONTACT'):(balanced&&this.graspStableSeconds>=0.5?'STABLE_GRASP':'UNBALANCED')
+    const xpos=this.data.xpos as Float64Array
+    const sensor=this.data.sensordata as Float64Array
+    const toolForce:[number,number,number]=[Number(sensor[0]??0),Number(sensor[1]??0),Number(sensor[2]??0)]
+    const toolTorque:[number,number,number]=[Number(sensor[3]??0),Number(sensor[4]??0),Number(sensor[5]??0)]
+    const leftPadForce=Math.abs(Number(sensor[6]??0)), rightPadForce=Math.abs(Number(sensor[7]??0))
+    const smaller=Math.min(leftPadForce,rightPadForce), larger=Math.max(leftPadForce,rightPadForce)
+    const graspQuality=larger>0.2?clamp(smaller/larger,0,1):0
+    const bilateral=leftPadForce>0.2&&rightPadForce>0.2
+    const balanced=bilateral&&graspQuality>=0.35
+    this.graspStableSeconds=balanced?this.graspStableSeconds+count*dt:0
+    const graspStatus:UR5PhysicsTelemetry['graspStatus']=!bilateral?(leftPadForce>0.2||rightPadForce>0.2?'SINGLE_CONTACT':'NO_CONTACT'):(balanced&&this.graspStableSeconds>=0.5?'STABLE_GRASP':'UNBALANCED')
     const objectPosition:[number,number,number]=[Number(xpos[33]??0),Number(xpos[35]??0),-Number(xpos[34]??0)]
     return {
       joints:Array.from({length:6},(_,i)=>q[i]*180/Math.PI),
