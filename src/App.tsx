@@ -54,6 +54,8 @@ export default function App() {
   const [robotKind, setRobotKind] = useState<RobotKind>('ur5')
   const [gripperOpen, setGripperOpen] = useState(true)
   const [graspObjectPosition, setGraspObjectPosition] = useState<[number, number, number]>([0, 0.035, 0.42])
+  const graspTelemetryRef = useRef({toolForce:[0,0,0] as [number,number,number],toolTorque:[0,0,0] as [number,number,number],leftPadForce:0,rightPadForce:0,graspQuality:0,graspStatus:'NO_CONTACT' as 'NO_CONTACT'|'SINGLE_CONTACT'|'UNBALANCED'|'STABLE_GRASP',graspStableSeconds:0})
+  const handleGraspTelemetry = useCallback((value: typeof graspTelemetryRef.current) => { graspTelemetryRef.current = value }, [])
   const [mobilePose, setMobilePose] = useState<MobilePose>(resetMobilePose)
   const [physicsRunning, setPhysicsRunning] = useState(false)
   const [ur5PhysicsRunning, setUr5PhysicsRunning] = useState(false)
@@ -288,6 +290,7 @@ export default function App() {
         navigateTo: (x, z) => { if (robotKind !== 'mobile' || model) { log('navigate_to(x, z) requires the built-in differential-drive robot.'); return false }; const ok = startNavigation(x, z); log(ok ? 'Navigation path planned. Goal: (' + x.toFixed(2) + ', ' + z.toFixed(2) + ')' : 'No safe path found. Check that the goal is inside the free workspace.'); return ok },
         cancelNavigation,
         readNavigationStatus: () => navigationRef.current.status,
+        readForceTorqueStatus: () => JSON.stringify(graspTelemetryRef.current),
         readOdometry: () => ({ ...mobilePoseRef.current }),
         readLidar: () => scanLidar(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current).map(reading => reading.distance),
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
@@ -331,7 +334,7 @@ export default function App() {
         <MobileCameraPanel active={robotKind === 'mobile' && !model} pose={mobilePose} obstacles={dynamicObstacles} onTracks={handleCameraTracks} onYoloDetections={handleYoloDetections}/>
         <MuJoCoPhysicsPanel active={robotKind === 'mobile' && !model} wheelSpeeds={[wheelCommand.current.left, wheelCommand.current.right]} onPose={handlePhysicsPose} onRunningChange={handlePhysicsRunning}/>
         <TrajectoryPanel active={robotKind === 'ur5' && !model} joints={joints} request={trajectoryRequest} onJoints={setJoints}/>
-        <MuJoCoUR5PhysicsPanel active={robotKind === 'ur5' && !model} joints={joints} gripperOpen={gripperOpen} onJoints={handleUR5PhysicsJoints} onObjectPosition={handleGraspObjectPosition} onRunningChange={handleUR5PhysicsRunning}/>
+        <MuJoCoUR5PhysicsPanel active={robotKind === 'ur5' && !model} joints={joints} gripperOpen={gripperOpen} onJoints={handleUR5PhysicsJoints} onObjectPosition={handleGraspObjectPosition} onGraspTelemetry={handleGraspTelemetry} onRunningChange={handleUR5PhysicsRunning}/>
         {!model && robotKind === 'ur5' && <section><h3>PARALLEL GRIPPER</h3><p>State <b className={gripperOpen ? 'good' : ''}>{gripperOpen ? 'OPEN' : 'CLOSED'}</b></p><div style={{display:'flex',gap:7}}><button className="secondary" onClick={() => setGripperOpen(true)} disabled={gripperOpen}>Open gripper</button><button className="run" onClick={() => setGripperOpen(false)} disabled={!gripperOpen}>Close gripper</button></div><p style={{color:'#849aa8',lineHeight:1.45}}>Two-finger gripper attached to the tool flange. Open/close commands drive MuJoCo slide actuators when physics is running; the orange free-body block responds to finger and environment contacts. This is a simplified simulation, not a calibrated gripper.</p></section>}
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
         <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Camera detections <b>{yoloDetections.length} YOLO · {cameraTracks.filter(track => Date.now() - track.lastSeen < 700).length} sim</b></p><p>Moving objects <b>{dynamicObstacles.length} simulated</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
