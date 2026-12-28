@@ -58,7 +58,7 @@ function Scene({ joints, model, target, robotKind, mobilePose, lidarReadings, na
     <Grid args={[4, 4]} cellSize={.1} cellThickness={.55} cellColor="#263747" sectionSize={.5} sectionColor="#3a5667" fadeDistance={5} infiniteGrid />
     <ContactShadows position={[0, .001, 0]} opacity={.42} scale={2.5} blur={2.5} far={1.5} />
     <Suspense fallback={null}><Environment preset="city" /></Suspense>
-    <OrbitControls makeDefault target={[0, .35, 0]} minDistance={.7} maxDistance={4} />
+    <OrbitControls makeDefault target={[0, .55, 0]} minDistance={.7} maxDistance={4} />
   </>
 }
 
