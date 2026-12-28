@@ -38,7 +38,8 @@ function Gripper({ position, quaternion, open }: {
   quaternion: THREE.Quaternion
   open: boolean
 }) {
-  const gap = open ? 0.052 : 0.026
+  // Match the MuJoCo gripper slide geometry: 40 mm travel per jaw.
+  const gap = open ? 0.075 : 0.035
   return <group position={position} quaternion={quaternion}>
     <mesh position={[0,0,0.025]} castShadow>
       <cylinderGeometry args={[0.052,0.06,0.07,36]} />
@@ -48,13 +49,13 @@ function Gripper({ position, quaternion, open }: {
       <boxGeometry args={[0.12,0.10,0.035]}/>
       <meshStandardMaterial color="#16a995" metalness={0.5} roughness={0.3}/>
     </mesh>
-    {[-1,1].map(side=><group key={side} position={[side*gap,0,0.13]}>
-      <mesh position={[0,0,0.055]} castShadow>
-        <boxGeometry args={[0.018,0.025,0.12]}/>
+    {[-1,1].map(side=><group key={side} position={[side*gap,0,-0.025]}>
+      <mesh castShadow>
+        <boxGeometry args={[0.016,0.036,0.09]}/>
         <meshStandardMaterial color="#c1cbd2" metalness={0.65} roughness={0.3}/>
       </mesh>
-      <mesh position={[0,0,0.112]} castShadow>
-        <boxGeometry args={[0.012,0.03,0.025]}/>
+      <mesh position={[side*-0.006,0,-0.027]} castShadow>
+        <boxGeometry args={[0.008,0.032,0.036]}/>
         <meshStandardMaterial color="#253746" roughness={0.55}/>
       </mesh>
     </group>)}
