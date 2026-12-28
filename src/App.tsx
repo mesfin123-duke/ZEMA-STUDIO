@@ -256,6 +256,7 @@ export default function App() {
     controller.abort()
     pythonAbortRef.current = null
     wheelCommand.current = { left: 0, right: 0 }
+    setJoints(current => [...current])
     cancelNavigation()
     setPythonOutput(old => old + "\nStop requested. Mobile drive command set to zero.\n")
   }
