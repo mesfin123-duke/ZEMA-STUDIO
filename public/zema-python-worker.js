@@ -52,6 +52,9 @@ self.onmessage = async event => {
     runtime.globals.set("zemaConveyorStart", () => command("conveyorStart"));
     runtime.globals.set("zemaConveyorStop", () => command("conveyorStop"));
     runtime.globals.set("zemaConveyorSetSpeed", speed => command("conveyorSetSpeed", [Number(speed)]));
+    runtime.globals.set("zemaProductionStart", () => command("productionStart"));
+    runtime.globals.set("zemaProductionResume", () => command("productionResume"));
+    runtime.globals.set("zemaProductionComplete", destination => command("productionComplete", [String(destination)]));
     await runtime.runPythonAsync(`
 def move_joints(angles):
     """Set all robot joints in degrees, or wheel inputs for mobile robot."""
@@ -121,6 +124,17 @@ def conveyor_stop():
 def conveyor_set_speed(speed):
     """Set conveyor speed in metres per second (0.02 to 0.30)."""
     zemaConveyorSetSpeed(max(0.02, min(0.30, float(speed))))
+def production_start():
+    """Enable automatic production mode and run the conveyor until pickup sensor."""
+    zemaProductionStart()
+def production_resume():
+    """Resume conveyor after the robot has handled the package."""
+    zemaProductionResume()
+def production_complete(destination="A"):
+    """Record the package as sorted to bin A or B, then resume conveyor."""
+    if str(destination).upper() not in ("A", "B"):
+        raise ValueError("destination must be 'A' or 'B'")
+    zemaProductionComplete(str(destination).upper())
 `);
     if (stopped) throw new Error("Program stopped by user.");
     await runtime.runPythonAsync(message.code || "");
