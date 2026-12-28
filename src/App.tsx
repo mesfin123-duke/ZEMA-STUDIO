@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Grid, OrbitControls } from '@react-three/drei'
 import { Activity, Box, Code2, Cpu, Crosshair, FolderOpen, Gauge, Grid3X3, Layers3, Move3D, Play, RotateCcw, Save, Settings2, SlidersHorizontal, Square, Terminal, Undo2, Redo2 } from 'lucide-react'
-import RobotArm from './robot/RobotArm'
+import RobotModel, { type RobotKind } from './robot/RobotModel'
+import { runPythonProgram } from './robot/pythonRuntime'
 import { calculateUR5 } from './robot/ur5Kinematics'
 import { applyURDFJointValues, parseURDF, type LoadedURDF } from './robot/urdfLoader'
 import { solveUR5PositionIK } from './robot/ur5InverseKinematics'
@@ -12,13 +13,13 @@ const initial = [0, -90, 0, -90, 0, 0]
 const names = ['Base rotation', 'Shoulder', 'Elbow', 'Wrist 1', 'Wrist 2', 'Wrist 3']
 const limits = UR5_CB3_SPEC.jointLimitsDegrees
 
-function Scene({ joints, model, target }: { joints: number[]; model: LoadedURDF | null; target: [number, number, number] }) {
+function Scene({ joints, model, target, robotKind }: { joints: number[]; model: LoadedURDF | null; target: [number, number, number]; robotKind: RobotKind }) {
   return <>
     <color attach="background" args={['#0d1520']} />
     <ambientLight intensity={0.75} />
     <directionalLight position={[5, 8, 5]} intensity={2.2} castShadow />
     <directionalLight position={[-5, 4, -4]} intensity={0.8} color="#79b9d8" />
-    {model ? <primitive object={model.group} /> : <RobotArm joints={joints} />}
+    {model ? <primitive object={model.group} /> : <RobotModel kind={robotKind} joints={joints} />}
     <mesh position={target}>
       <sphereGeometry args={[0.025, 20, 16]} />
       <meshBasicMaterial color="#ffb454" />
@@ -32,8 +33,12 @@ function Scene({ joints, model, target }: { joints: number[]; model: LoadedURDF 
 
 export default function App() {
   const [joints, setJoints] = useState(initial)
+  const [robotKind, setRobotKind] = useState<RobotKind>('ur5')
+  const [pythonCode, setPythonCode] = useState('move_joints([0, -90, -90, -90, 90, 0])\nlog("UR5 command sent")')
+  const [pythonOutput, setPythonOutput] = useState('Python console ready. Run a program to control the selected robot.')
+  const [pythonBusy, setPythonBusy] = useState(false)
   const [running, setRunning] = useState(false)
-  const [tab, setTab] = useState<'joints' | 'console' | 'target'>('joints')
+  const [tab, setTab] = useState<'joints' | 'console' | 'target' | 'code'>('joints')
   const [target, setTarget] = useState<[number, number, number]>(() => { const p = calculateUR5(initial).endEffector; return [p.x, p.y, p.z] })
   const [ikMessage, setIkMessage] = useState('Set a reachable XYZ target, then solve.')
   const [model, setModel] = useState<LoadedURDF | null>(null)
@@ -53,8 +58,8 @@ export default function App() {
     }, 33)
     return () => window.clearInterval(timer)
   }, [running, model])
-  const activeNames = model ? model.joints.map(j => j.name) : names
-  const activeLimits = model ? model.joints.map(j => [j.lower, j.upper]) : limits
+  const activeNames = model ? model.joints.map(j => j.name) : robotKind === 'planar2r' ? ['Shoulder', 'Elbow'] : robotKind === 'mobile' ? ['Left wheel speed', 'Right wheel speed'] : names
+  const activeLimits = model ? model.joints.map(j => [j.lower, j.upper]) : robotKind === 'mobile' ? [[-360, 360], [-360, 360]] : robotKind === 'planar2r' ? [[-180, 180], [-180, 180]] : limits
   const importFile = async (file?: File) => {
     if (!file) return
     try {
@@ -106,10 +111,26 @@ export default function App() {
     setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)
   }
   const position = fk.endEffector
+  const chooseRobot = (kind: RobotKind) => { setModel(null); setRobotKind(kind); setRunning(false); setJoints(kind === 'ur5' ? initial : [0, 0]); setTab('joints'); setImportError('') }
+  const runProgram = async () => {
+    setPythonBusy(true); setRunning(false); setPythonOutput('Starting browser Python runtime...\\n')
+    const log = (message: string) => setPythonOutput(old => old + message + (message.endsWith('\\n') ? '' : '\\n'))
+    try {
+      await runPythonProgram(pythonCode, {
+        moveJoints: (angles) => { if (model) { log('Imported URDF joint control is not wired to Python yet.'); return }; setJoints(old => Array.from({length: activeNames.length}, (_,i) => Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angles[i] ?? old[i] ?? 0))))) },
+        setJoint: (index, angle) => { if (index < 0 || index >= activeNames.length) { log('Joint index out of range.'); return }; setJoints(old => old.map((v,i) => i === index ? Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angle))) : v)) },
+        moveLinear: (x,y,z) => { if (robotKind !== 'ur5' || model) { log('move_linear is currently available for the built-in UR5 only.'); return }; const result = solveUR5PositionIK({x:Number(x),y:Number(y),z:Number(z)}, joints); setJoints(result.joints); log('IK ' + (result.converged ? 'converged' : 'best effort') + ' · error ' + (result.error*1000).toFixed(1) + ' mm') },
+        log,
+        wait: (seconds) => new Promise(resolve => window.setTimeout(resolve, Math.max(0, Math.min(30, Number(seconds)*1000)))),
+      })
+      log('Program finished.')
+    } catch (error) { log('Python error: ' + (error instanceof Error ? error.message : String(error))) }
+    finally { setPythonBusy(false) }
+  }
   return <main className="app">
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Cpu size={19}/></div><div><b>ZEMA <em>STUDIO</em></b><small>ROBOTICS WORKSPACE</small></div></div>
-      <div className="project"><i/> UR5 CB3 Kinematics Lab</div>
+      <div className="project"><i/> {model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3 Kinematics Lab' : robotKind === 'planar2r' ? 'Planar 2R Robot Lab' : 'Differential Drive Robot Lab'}</div>
       <div className="actions"><button className="icon" title="Undo joint change" onClick={undo}><Undo2/></button><button className="icon" title="Redo joint change" onClick={redo}><Redo2/></button><button className="secondary" onClick={() => fileInput.current?.click()}><FolderOpen size={15}/> Import URDF</button><input ref={fileInput} type="file" accept=".urdf,.xml,text/xml" hidden onChange={e => importFile(e.target.files?.[0])}/><button className="secondary" onClick={savePose}><Save size={15}/> Export pose</button><button className="run" onClick={() => setRunning(v => !v)}>{running ? <Square size={14}/> : <Play size={14}/>} {running ? 'Pause' : 'Run'}</button></div>
     </header>
     <div className="layout">
@@ -117,17 +138,18 @@ export default function App() {
         <div className="label">PROJECT</div>
         <div className="tree"><b><FolderOpen size={15}/> {model ? model.robotName : 'UR5 CB3 Kinematics Lab'}</b><span className="chosen"><Box size={15}/> {model ? model.robotName : 'UR5 CB3'} <small>{activeNames.length} DOF</small></span><span><Layers3 size={15}/> World</span><span><Activity size={15}/> Lighting</span></div>
         <hr/><div className="label">ROBOT LIBRARY</div>
-        <div className="library selected"><Move3D/><span><b>UR5</b><small>Universal Robots · 6 DOF</small></span><i>ACTIVE</i></div>
-        <div className="library"><Box/><span><b>TurtleBot</b><small>Mobile robot · 2 DOF</small></span></div>
-        <div className="library"><Cpu/><span><b>Custom Robot</b><small>URDF import · planned</small></span></div>
+        <button className={'library ' + (!model && robotKind === 'ur5' ? 'selected' : '')} onClick={() => chooseRobot('ur5')}><Move3D/><span><b>UR5 CB3</b><small>Industrial arm · 6 DOF</small></span>{!model && robotKind === 'ur5' && <i>ACTIVE</i>}</button>
+        <button className={'library ' + (!model && robotKind === 'planar2r' ? 'selected' : '')} onClick={() => chooseRobot('planar2r')}><Box/><span><b>Planar 2R</b><small>Educational arm · 2 DOF</small></span>{!model && robotKind === 'planar2r' && <i>ACTIVE</i>}</button>
+        <button className={'library ' + (!model && robotKind === 'mobile' ? 'selected' : '')} onClick={() => chooseRobot('mobile')}><Cpu/><span><b>Differential Drive</b><small>Mobile robot · 2 wheels</small></span>{!model && robotKind === 'mobile' && <i>ACTIVE</i>}</button>
+        <button className={'library ' + (model ? 'selected' : '')} onClick={() => fileInput.current?.click()}><FolderOpen/><span><b>Import URDF</b><small>Load a custom robot</small></span></button>
         <hr/><div className="label">SCENE TOOLS</div>
         <div className="toolrow"><Grid3X3/> Grid & axes <i className="toggle"/></div>
         <div className="toolrow"><Gauge/> Physics <small>PHASE 2</small></div>
-        <div className="toolrow"><Code2/> Script editor <small>SOON</small></div>
+        <button className="toolrow tool-button" onClick={() => setTab('code')}><Code2/> Python script editor <small>READY</small></button>
       </aside>
       <section className="workspace">
         <div className="toolbar"><span><Move3D/> <SlidersHorizontal/> </span><b><i/> 3D VIEWPORT / PERSPECTIVE</b><button><Settings2 size={15}/> World</button></div>
-        <div className="viewport"><Canvas shadows camera={{ position: [1.8, 1.35, 2.1], fov: 42 }} dpr={[1, 2]}><Scene joints={joints} model={model} target={target}/></Canvas><div className="hud"><small>ACTIVE MODEL</small><b>{model ? model.robotName : 'UR5 CB3 · 6 AXIS ARM'}</b><span>{model ? 'Imported URDF model' : 'UR5 CB3 standard DH forward kinematics'}</span></div><div className="viewport-status"><i/> {running ? 'SIMULATION RUNNING' : 'KINEMATICS ACTIVE'}</div></div>
+        <div className="viewport"><Canvas shadows camera={{ position: [1.8, 1.35, 2.1], fov: 42 }} dpr={[1, 2]}><Scene joints={joints} model={model} target={target} robotKind={robotKind}/></Canvas><div className="hud"><small>ACTIVE MODEL</small><b>{model ? model.robotName : 'UR5 CB3 · 6 AXIS ARM'}</b><span>{model ? 'Imported URDF model' : 'UR5 CB3 standard DH forward kinematics'}</span></div><div className="viewport-status"><i/> {running ? 'SIMULATION RUNNING' : 'KINEMATICS ACTIVE'}</div></div>
         <div className="bottom"><nav><button className={tab === 'joints' ? 'active' : ''} onClick={() => setTab('joints')}><SlidersHorizontal/> Joint controls</button><button className={tab === 'target' ? 'active' : ''} onClick={() => setTab('target')}><Crosshair/> XYZ target</button><button className={tab === 'console' ? 'active' : ''} onClick={() => setTab('console')}><Terminal/> Console</button><small>JOINT INPUTS IN DEGREES · MODEL DIMENSIONS IN METRES</small></nav>
           {tab === 'joints' ? <div className="joint-grid">{activeNames.map((n, i) => <label key={n}><span>{n}<b>{(joints[i] ?? 0).toFixed(1)}°</b></span><input type="range" min={activeLimits[i][0]} max={activeLimits[i][1]} step="1" value={joints[i] ?? 0} onChange={e => update(i, Number(e.target.value))}/><small>J{i + 1} · {activeLimits[i][0].toFixed(0)}° <i>{activeLimits[i][1].toFixed(0)}°</i></small></label>)}</div> : tab === 'target' ? <div className="target-panel"><div className="target-fields">{(['X', 'Y', 'Z'] as const).map((axis, index) => <label key={axis}>{axis} <small>METRES</small><input type="number" step="0.01" value={target[index]} onChange={e => setTarget(old => old.map((v, i) => i === index ? Number(e.target.value) : v) as [number, number, number])}/></label>)}</div><button className="run" onClick={solveTarget} disabled={!!model}> <Crosshair size={14}/> Solve position IK</button><span>{ikMessage}</span></div> : <div className="console"><b>FK + IK ENGINE</b> Standard Denavit–Hartenberg forward kinematics plus damped-least-squares position inverse kinematics. The IK solver controls XYZ position only; tool orientation is not constrained. Physics and collision solving are not connected yet.</div>}
         </div>
