@@ -14,6 +14,7 @@ export type PythonRobotBridge = {
   navigateTo: (x: number, z: number) => boolean
   cancelNavigation: () => void
   readNavigationStatus: () => string
+  readForceTorqueStatus: () => string
 }
 
 type WorkerMessage = { type: string; text?: string; message?: string; name?: string; args?: unknown[] }
@@ -32,6 +33,7 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge, 
     camera: bridge.readCameraDetections(),
     yolo: bridge.readYoloDetections(),
     navigation: bridge.readNavigationStatus(),
+    forceTorque: bridge.readForceTorqueStatus(),
   })
 
   return await new Promise<void>((resolve, reject) => {
