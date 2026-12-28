@@ -314,3 +314,12 @@ log("Grasp state: " + grasp["graspStatus"])
 - Python adds `safety_status()` for inspecting the safety state. The panel provides the operator emergency-stop control.
 - Collision monitoring uses a coarse total-contact-count trip heuristic, not geometry-classified collision detection. It may require threshold tuning and can be affected by normal ground/contact pairs.
 - This is browser simulation only, not a certified protective stop, safety PLC, physical E-stop, or authorization for hardware operation. Runtime behavior and thresholds require browser validation.
+
+
+## Phase 2.6 — Collision Geometry and Self-Collision Detection
+
+- Names the UR5 link collision geometries and resolves MuJoCo contact geometry IDs to readable link/geometry labels.
+- Reads MuJoCo's current contact list and classifies robot-link self-collisions, robot-to-ground contacts, unintended robot-to-test-object contacts, and intended gripper-pad-to-object contacts separately.
+- Intended finger-pad/object contact is reported as a grasp contact and does not itself trigger a collision stop. Base-to-ground support contact is ignored. Other classified robot contacts latch the existing protective-stop state.
+- The panel displays collision counts and recent contact geometry names with penetration depth.
+- This simplified MJCF does not yet include the Three.js environment obstacles as MuJoCo collision bodies. It is not a complete real-robot collision model or safety-rated system. Validate contact behavior in the browser before relying on results.
