@@ -12,7 +12,7 @@ Python example (select Differential Drive first):
 
 ```python
 log("Planning route...")
-if navigate_to(1.1, 1.0):
+if navigate_to(-0.2, 1.0):
     while navigation_status() == "navigating":
         log("Navigation: " + navigation_status())
         await wait(0.5)
