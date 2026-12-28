@@ -35,6 +35,7 @@ export default function App() {
   const [joints, setJoints] = useState(initial)
   const [robotKind, setRobotKind] = useState<RobotKind>('ur5')
   const [mobilePose, setMobilePose] = useState<MobilePose>(resetMobilePose)
+  const mobilePoseRef = useRef<MobilePose>(resetMobilePose())
   const wheelCommand = useRef({ left: 0, right: 0 })
   const [pythonCode, setPythonCode] = useState('move_joints([0, -90, -90, -90, 90, 0])\nlog("UR5 command sent")')
   const [pythonOutput, setPythonOutput] = useState('Python console ready. Run a program to control the selected robot.')
@@ -46,9 +47,11 @@ export default function App() {
   const [model, setModel] = useState<LoadedURDF | null>(null)
   const [importError, setImportError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const projectInput = useRef<HTMLInputElement>(null)
   const undoStack = useRef<number[][]>([])
   const redoStack = useRef<number[][]>([])
   useEffect(() => { if (model) applyURDFJointValues(model, joints) }, [model, joints])
+  useEffect(() => { mobilePoseRef.current = mobilePose }, [mobilePose])
   useEffect(() => {
     if (!running) return
     const started = Date.now()
@@ -117,6 +120,20 @@ export default function App() {
     anchor.click()
     URL.revokeObjectURL(url)
   }
+  const importProject = async (file?: File) => {
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text()) as { project?: string; robot?: string; joints?: number[]; mobilePose?: MobilePose; wheelCommand?: { left: number; right: number } }
+      if (data.project !== 'ZEMA Studio' || !Array.isArray(data.joints)) throw new Error('This is not a valid ZEMA Studio project file.')
+      const kind: RobotKind = data.robot === 'Planar 2R' ? 'planar2r' : data.robot === 'Differential Drive' ? 'mobile' : 'ur5'
+      setModel(null); setRobotKind(kind); setJoints(data.joints.map(Number)); setRunning(false)
+      const pose = data.mobilePose ?? resetMobilePose()
+      setMobilePose(pose); mobilePoseRef.current = pose
+      wheelCommand.current = data.wheelCommand ?? { left: 0, right: 0 }
+      setImportError('Project loaded: ' + data.robot)
+      setTab('joints')
+    } catch (error) { setImportError(error instanceof Error ? error.message : 'Could not load project file.') }
+  }
   const solveTarget = () => {
     if (model) { setIkMessage('Position IK currently supports the built-in UR5 model.'); return }
     const result = solveUR5PositionIK({ x: target[0], y: target[1], z: target[2] }, joints)
@@ -136,7 +153,7 @@ export default function App() {
         log,
         wait: (seconds) => new Promise(resolve => window.setTimeout(resolve, Math.max(0, Math.min(30, Number(seconds)*1000)))),
         drive: (left, right) => { if (robotKind !== 'mobile' || model) { log('drive(left, right) is only available for the built-in differential-drive robot.'); return }; wheelCommand.current = { left: Number(left), right: Number(right) }; log('Wheel speeds set · left ' + Number(left).toFixed(2) + ' rad/s · right ' + Number(right).toFixed(2) + ' rad/s') },
-        readOdometry: () => ({ ...mobilePose }),
+        readOdometry: () => ({ ...mobilePoseRef.current }),
       })
       log('Program finished.')
     } catch (error) { log('Python error: ' + (error instanceof Error ? error.message : String(error))) }
@@ -146,7 +163,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><div className="brand-icon"><Cpu size={19}/></div><div><b>ZEMA <em>STUDIO</em></b><small>ROBOTICS WORKSPACE</small></div></div>
       <div className="project"><i/> {model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3 Kinematics Lab' : robotKind === 'planar2r' ? 'Planar 2R Robot Lab' : 'Differential Drive Robot Lab'}</div>
-      <div className="actions"><button className="icon" title="Undo joint change" onClick={undo}><Undo2/></button><button className="icon" title="Redo joint change" onClick={redo}><Redo2/></button><button className="secondary" onClick={() => fileInput.current?.click()}><FolderOpen size={15}/> Import URDF</button><input ref={fileInput} type="file" accept=".urdf,.xml,text/xml" hidden onChange={e => importFile(e.target.files?.[0])}/><button className="secondary" onClick={savePose}><Save size={15}/> Export pose</button><button className="run" onClick={() => setRunning(v => !v)}>{running ? <Square size={14}/> : <Play size={14}/>} {running ? 'Pause' : 'Run'}</button></div>
+      <div className="actions"><button className="icon" title="Undo joint change" onClick={undo}><Undo2/></button><button className="icon" title="Redo joint change" onClick={redo}><Redo2/></button><button className="secondary" onClick={() => fileInput.current?.click()}><FolderOpen size={15}/> Import URDF</button><input ref={fileInput} type="file" accept=".urdf,.xml,text/xml" hidden onChange={e => importFile(e.target.files?.[0])}/><button className="secondary" onClick={() => projectInput.current?.click()}><FolderOpen size={15}/> Open project</button><input ref={projectInput} type="file" accept=".json,application/json" hidden onChange={e => importProject(e.target.files?.[0])}/><button className="secondary" onClick={savePose}><Save size={15}/> Save project</button><button className="run" onClick={() => setRunning(v => !v)}>{running ? <Square size={14}/> : <Play size={14}/>} {running ? 'Pause' : 'Run'}</button></div>
     </header>
     <div className="layout">
       <aside className="left">
