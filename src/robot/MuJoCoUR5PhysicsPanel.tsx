@@ -9,9 +9,10 @@ type Props = {
   onObjectPosition: (position: [number, number, number]) => void
   onGraspTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'toolForce' | 'toolTorque' | 'leftPadForce' | 'rightPadForce' | 'graspQuality' | 'graspStatus' | 'graspStableSeconds'>) => void
   onRunningChange: (running: boolean) => void
+  onSafetyTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'safetyState' | 'safetyReason' | 'peakJointSpeed' | 'peakJointTorque' | 'toolForceMagnitude' | 'toolTorqueMagnitude'>) => void
 }
 
-export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange}:Props) {
+export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry}:Props) {
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
@@ -39,21 +40,22 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
           engine.setGripperOpening(gripperOpenRef.current?1:0)
           const result=engine.step(dt)
           lastPhysicsOutputRef.current=result.joints
-          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);onGraspTelemetry({toolForce:result.telemetry.toolForce,toolTorque:result.telemetry.toolTorque,leftPadForce:result.telemetry.leftPadForce,rightPadForce:result.telemetry.rightPadForce,graspQuality:result.telemetry.graspQuality,graspStatus:result.telemetry.graspStatus,graspStableSeconds:result.telemetry.graspStableSeconds});setTelemetry(result.telemetry)
+          onJoints(result.joints);onObjectPosition(result.telemetry.objectPosition);onGraspTelemetry({toolForce:result.telemetry.toolForce,toolTorque:result.telemetry.toolTorque,leftPadForce:result.telemetry.leftPadForce,rightPadForce:result.telemetry.rightPadForce,graspQuality:result.telemetry.graspQuality,graspStatus:result.telemetry.graspStatus,graspStableSeconds:result.telemetry.graspStableSeconds});onSafetyTelemetry({safetyState:result.telemetry.safetyState,safetyReason:result.telemetry.safetyReason,peakJointSpeed:result.telemetry.peakJointSpeed,peakJointTorque:result.telemetry.peakJointTorque,toolForceMagnitude:result.telemetry.toolForceMagnitude,toolTorqueMagnitude:result.telemetry.toolTorqueMagnitude});setTelemetry(result.telemetry)
         }
         previous=now;frame=requestAnimationFrame(animate)
       }
       frame=requestAnimationFrame(animate)
     }).catch(reason=>{if(!cancelled){setError(reason instanceof Error?reason.message:String(reason));setStatus('MuJoCo failed to initialize')}})
     return ()=>{cancelled=true;cancelAnimationFrame(frame);runningRef.current=false;setRunning(false);onRunningChange(false);engine?.dispose();engineRef.current=null}
-  },[active,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange])
+  },[active,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry])
   const toggle=()=>{const next=!runningRef.current;runningRef.current=next;setRunning(next);onRunningChange(next);setStatus(next?'UR5 + gripper contact dynamics running':'Physics paused')}
-  const reset=()=>{engineRef.current?.reset(targetRef.current);setTelemetry(null);setStatus('Arm and gripper physics state reset')}
+  const reset=()=>{engineRef.current?.reset(targetRef.current);setTelemetry(null);setStatus('Physics and safety latch reset')}
+  const emergencyStop=()=>{engineRef.current?.emergencyStop();runningRef.current=false;setRunning(false);onRunningChange(false);setStatus('EMERGENCY STOP LATCHED')}
   if(!active)return null
   return <section style={{margin:'12px 0',padding:12,border:'1px solid #2c4555',borderRadius:9,background:'#101b25',color:'#b9cbd6',fontSize:11}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:9}}><b style={{color:'#e2edf3',letterSpacing:1}}>UR5 CB3 · MUJOCO CONTACT</b><span style={{color:error?'#ff8f8f':running?'#5ce0a2':'#8ca4b2'}}>{running?'● RUNNING':'● PAUSED'}</span></div>
     <div style={{marginBottom:9}}>{status}</div>
-    <div style={{display:'flex',gap:7,marginBottom:10}}><button className="run" onClick={toggle} disabled={!engineRef.current}>{running?'Pause physics':'Start physics'}</button><button className="secondary" onClick={reset} disabled={!engineRef.current}>Reset physics</button></div>
+    <div style={{display:'flex',gap:7,marginBottom:10}}><button className="run" onClick={toggle} disabled={!engineRef.current}>{running?'Pause physics':'Start physics'}</button><button className="secondary" onClick={reset} disabled={!engineRef.current}>Reset / clear safety</button><button onClick={emergencyStop} disabled={!engineRef.current || !running} style={{background:'#a51f2b',color:'#fff',fontWeight:800}}>EMERGENCY STOP</button></div>
     <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
       <span>Simulation time <b>{telemetry?telemetry.time.toFixed(2)+' s':'0.00 s'}</b></span><span>Contact pairs <b>{telemetry?.contacts??0}</b></span>
       <span>Peak joint speed <b>{telemetry?Math.max(...telemetry.jointVelocities.map(Math.abs)).toFixed(1)+' °/s':'—'}</b></span><span>Peak arm torque <b>{telemetry?Math.max(...telemetry.actuatorForces.map(Math.abs)).toFixed(1)+' Nm':'—'}</b></span>
@@ -61,7 +63,7 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
       <span>Tool force X/Y/Z <b>{telemetry?telemetry.toolForce.map(v=>v.toFixed(2)).join(' / ')+' N':'—'}</b></span><span>Tool torque X/Y/Z <b>{telemetry?telemetry.toolTorque.map(v=>v.toFixed(3)).join(' / ')+' Nm':'—'}</b></span>
       <span>Left / right pad <b>{telemetry?telemetry.leftPadForce.toFixed(2)+' / '+telemetry.rightPadForce.toFixed(2)+' N':'—'}</b></span><span>Grasp balance <b>{telemetry?(telemetry.graspQuality*100).toFixed(0)+'%':'—'}</b></span>
     </div>
-    {telemetry&&<div style={{marginTop:9,padding:8,borderRadius:6,background:telemetry.graspStatus==='STABLE_GRASP'?'#153b30':'#1c2a35',color:telemetry.graspStatus==='STABLE_GRASP'?'#73e3b1':'#c0d0d9'}}><b>GRASP CHECK: {telemetry.graspStatus.replace('_',' ')}</b><div style={{marginTop:3}}>Bilateral contact must remain balanced for 0.5 s. Stable timer: {telemetry.graspStableSeconds.toFixed(2)} s</div></div>}{error&&<p style={{color:'#ff9b9b',overflowWrap:'anywhere'}}>{error}</p>}
-    <p style={{color:'#849aa8',lineHeight:1.45,marginBottom:0}}>Two actuated slide joints · frictional finger pads · free-body test block · MuJoCo contact solver. Contact pairs include all model contacts, not only object grasp contacts. Approximate geometry and actuator values; not manufacturer-validated or safety-rated.</p>
+    {telemetry&&<div style={{marginTop:9,padding:8,borderRadius:6,background:telemetry.safetyState==='NORMAL'?'#153b30':'#5a2025',color:telemetry.safetyState==='NORMAL'?'#73e3b1':'#ffd0d0'}}><b>SAFETY: {telemetry.safetyState.replace('_',' ')}</b><div>{telemetry.safetyReason||'All configured simulation thresholds within limits'}</div><div>Tool |F| {telemetry.toolForceMagnitude.toFixed(1)} / 150 N · |T| {telemetry.toolTorqueMagnitude.toFixed(2)} / 25 Nm</div><div>Peak joint torque {telemetry.peakJointTorque.toFixed(1)} / 110 Nm · speed {telemetry.peakJointSpeed.toFixed(1)} / 220 °/s</div></div>}{telemetry&&<div style={{marginTop:9,padding:8,borderRadius:6,background:telemetry.graspStatus==='STABLE_GRASP'?'#153b30':'#1c2a35',color:telemetry.graspStatus==='STABLE_GRASP'?'#73e3b1':'#c0d0d9'}}><b>GRASP CHECK: {telemetry.graspStatus.replace('_',' ')}</b><div style={{marginTop:3}}>Bilateral contact must remain balanced for 0.5 s. Stable timer: {telemetry.graspStableSeconds.toFixed(2)} s</div></div>}{error&&<p style={{color:'#ff9b9b',overflowWrap:'anywhere'}}>{error}</p>}
+    <p style={{color:'#849aa8',lineHeight:1.45,marginBottom:0}}>Two actuated slide joints · frictional finger pads · force/torque monitoring · latched simulation stop. Default thresholds are demonstration values; contact-count trip is a coarse heuristic. Contact pairs include all model contacts, not only object grasp contacts. Approximate geometry and actuator values; not manufacturer-validated or safety-rated.</p>
   </section>
 }
