@@ -1,0 +1,98 @@
+/* ZEMA Studio isolated Python runtime.
+ * This classic worker is deliberately terminated on Stop, so CPU-bound Python
+ * cannot block the UI thread or ignore cancellation.
+ */
+let pyodide = null;
+let stopped = false;
+let snapshot = {
+  odometry: { x: 0, z: 0, heading: 0 },
+  lidar: Array(36).fill(4),
+  ultrasonic: 2,
+  camera: "[]",
+  yolo: "[]",
+  navigation: "idle"
+};
+function send(type, payload) { self.postMessage({ type, ...payload }); }
+function command(name, args = []) { send("command", { name, args }); }
+async function loadPython() {
+  if (pyodide) return pyodide;
+  importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js");
+  pyodide = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/" });
+  pyodide.setStdout({ batched: text => send("stdout", { text }) });
+  pyodide.setStderr({ batched: text => send("stderr", { text }) });
+  return pyodide;
+}
+self.onmessage = async event => {
+  const message = event.data || {};
+  if (message.type === "snapshot") { snapshot = { ...snapshot, ...message.value }; return; }
+  if (message.type === "stop") { stopped = true; return; }
+  if (message.type !== "run") return;
+  stopped = false;
+  try {
+    const runtime = await loadPython();
+    if (stopped) throw new Error("Program stopped by user.");
+    runtime.globals.set("zemaMoveJoints", values => command("moveJoints", [values && values.toJs ? Array.from(values.toJs()) : Array.from(values || [])]));
+    runtime.globals.set("zemaSetJoint", (index, angle) => command("setJoint", [Number(index), Number(angle)]));
+    runtime.globals.set("zemaMoveLinear", (x, y, z) => command("moveLinear", [Number(x), Number(y), Number(z)]));
+    runtime.globals.set("zemaSetGripper", opening => command("setGripper", [Number(opening)]));
+    runtime.globals.set("zemaDrive", (left, right) => command("drive", [Number(left), Number(right)]));
+    runtime.globals.set("zemaNavigateTo", (x, z) => { command("navigateTo", [Number(x), Number(z)]); return true; });
+    runtime.globals.set("zemaCancelNavigation", () => command("cancelNavigation"));
+    runtime.globals.set("zemaWait", seconds => new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(30, Number(seconds) * 1000)))));
+    runtime.globals.set("zemaReadOdometry", () => snapshot.odometry);
+    runtime.globals.set("zemaLidarScan", () => snapshot.lidar);
+    runtime.globals.set("zemaUltrasonicRead", () => snapshot.ultrasonic);
+    runtime.globals.set("zemaCameraDetections", () => snapshot.camera);
+    runtime.globals.set("zemaYoloDetections", () => snapshot.yolo);
+    runtime.globals.set("zemaNavigationStatus", () => snapshot.navigation);
+    await runtime.runPythonAsync(`
+def move_joints(angles):
+    """Set all robot joints in degrees, or wheel inputs for mobile robot."""
+    zemaMoveJoints(angles)
+def set_joint(index, angle):
+    """Set one zero-based joint in degrees."""
+    zemaSetJoint(index, angle)
+def move_linear(x, y, z):
+    """Set a Cartesian target in metres (built-in UR5 only)."""
+    zemaMoveLinear(x, y, z)
+def set_gripper(opening):
+    """Set parallel gripper opening: 1.0 open, 0.0 closed."""
+    zemaSetGripper(max(0.0, min(1.0, float(opening))))
+def gripper_open():
+    set_gripper(1.0)
+def gripper_close():
+    set_gripper(0.0)
+def log(message):
+    print(message)
+async def wait(seconds):
+    """Yield to the browser while waiting; Stop can terminate this worker."""
+    await zemaWait(seconds)
+def drive(left, right):
+    """Set differential-drive wheel speeds in rad/s."""
+    zemaDrive(left, right)
+def odometry():
+    return dict(zemaReadOdometry().to_py() if hasattr(zemaReadOdometry(), "to_py") else zemaReadOdometry())
+def lidar_scan():
+    return list(zemaLidarScan().to_py() if hasattr(zemaLidarScan(), "to_py") else zemaLidarScan())
+def ultrasonic_read():
+    return float(zemaUltrasonicRead())
+def camera_detections():
+    import json
+    return json.loads(zemaCameraDetections())
+def yolo_detections():
+    import json
+    return json.loads(zemaYoloDetections())
+def navigate_to(x, z):
+    return bool(zemaNavigateTo(float(x), float(z)))
+def cancel_navigation():
+    zemaCancelNavigation()
+def navigation_status():
+    return str(zemaNavigationStatus())
+`);
+    if (stopped) throw new Error("Program stopped by user.");
+    await runtime.runPythonAsync(message.code || "");
+    if (!stopped) send("finished", {});
+  } catch (error) {
+    send(stopped ? "stopped" : "failed", { message: error && error.message ? error.message : String(error) });
+  }
+};
