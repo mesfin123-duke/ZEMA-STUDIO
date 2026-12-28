@@ -1,3 +1,20 @@
+## Phase 1.8.5 — camera-based object detection and tracking
+
+- Added a robot-mounted virtual RGB camera panel for the built-in differential-drive robot. The camera follows the mobile robot pose and renders a live perspective view of the simulated workspace.
+- Added a geometric camera-perception engine that projects static and moving 3D obstacle bounds into the camera image and generates normalized 2D bounding boxes, labels, confidence estimates, and range estimates.
+- Added persistent object tracks with stable simulator track IDs, smoothed bounding boxes, and estimated world-frame X/Z velocities.
+- The current camera tracks for moving obstacles are passed into the navigation planner's obstacle snapshot. Collision checking remains grounded in the simulator's full obstacle state as a safety layer.
+- Added the Python API `camera_detections()`, returning visible tracked objects with ID, label, world position, confidence, range, and estimated velocity.
+- Scope and limitation: detections are generated from known simulator geometry and camera projection, not from a trained neural network or pixel-level image classifier. Occlusion reasoning, image noise, lighting robustness, YOLO/ONNX inference, external USB/IP cameras, and real-world calibration are future work.
+
+Python example (select Differential Drive first):
+
+```python
+for item in camera_detections():
+    log(item["label"] + " · " + str(round(item["distance"], 2)) + " m")
+    log("Estimated velocity X: " + str(round(item["velocity_x"], 2)) + " m/s")
+```
+
 ## Phase 1.8.4 — dynamic obstacle detection and real-time replanning
 
 - Added two deterministic moving obstacles (a moving cart and moving pallet) with time-based positions and velocity estimates, rendered in amber in the 3D scene.
