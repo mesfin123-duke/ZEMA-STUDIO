@@ -61,6 +61,7 @@ export default function App() {
   const [mobilePose, setMobilePose] = useState<MobilePose>(resetMobilePose)
   const [physicsRunning, setPhysicsRunning] = useState(false)
   const [ur5PhysicsRunning, setUr5PhysicsRunning] = useState(false)
+  const [emergencyStopRequest, setEmergencyStopRequest] = useState(false)
   const handleUR5PhysicsJoints = useCallback((values: number[]) => setJoints(values), [])
   const handleGraspObjectPosition = useCallback((position: [number, number, number]) => setGraspObjectPosition(position), [])
   const handleUR5PhysicsRunning = useCallback((value: boolean) => setUr5PhysicsRunning(value), [])
@@ -294,7 +295,7 @@ export default function App() {
         readNavigationStatus: () => navigationRef.current.status,
         readForceTorqueStatus: () => JSON.stringify(graspTelemetryRef.current),
         readSafetyStatus: () => JSON.stringify(safetyTelemetryRef.current),
-        emergencyStop: () => { log('Use the UR5 physics panel emergency-stop control to latch the simulation stop.'); },
+        emergencyStop: () => { setEmergencyStopRequest(true); log('Simulation emergency-stop request sent.'); },
         readOdometry: () => ({ ...mobilePoseRef.current }),
         readLidar: () => scanLidar(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current).map(reading => reading.distance),
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
@@ -338,7 +339,7 @@ export default function App() {
         <MobileCameraPanel active={robotKind === 'mobile' && !model} pose={mobilePose} obstacles={dynamicObstacles} onTracks={handleCameraTracks} onYoloDetections={handleYoloDetections}/>
         <MuJoCoPhysicsPanel active={robotKind === 'mobile' && !model} wheelSpeeds={[wheelCommand.current.left, wheelCommand.current.right]} onPose={handlePhysicsPose} onRunningChange={handlePhysicsRunning}/>
         <TrajectoryPanel active={robotKind === 'ur5' && !model} joints={joints} request={trajectoryRequest} onJoints={setJoints}/>
-        <MuJoCoUR5PhysicsPanel active={robotKind === 'ur5' && !model} joints={joints} gripperOpen={gripperOpen} onJoints={handleUR5PhysicsJoints} onObjectPosition={handleGraspObjectPosition} onGraspTelemetry={handleGraspTelemetry} onSafetyTelemetry={handleSafetyTelemetry} onRunningChange={handleUR5PhysicsRunning}/>
+        <MuJoCoUR5PhysicsPanel active={robotKind === 'ur5' && !model} joints={joints} gripperOpen={gripperOpen} onJoints={handleUR5PhysicsJoints} onObjectPosition={handleGraspObjectPosition} onGraspTelemetry={handleGraspTelemetry} onSafetyTelemetry={handleSafetyTelemetry} emergencyStopRequest={emergencyStopRequest} onSafetyReset={() => setEmergencyStopRequest(false)} onRunningChange={handleUR5PhysicsRunning}/>
         {!model && robotKind === 'ur5' && <section><h3>PARALLEL GRIPPER</h3><p>State <b className={gripperOpen ? 'good' : ''}>{gripperOpen ? 'OPEN' : 'CLOSED'}</b></p><div style={{display:'flex',gap:7}}><button className="secondary" onClick={() => setGripperOpen(true)} disabled={gripperOpen}>Open gripper</button><button className="run" onClick={() => setGripperOpen(false)} disabled={!gripperOpen}>Close gripper</button></div><p style={{color:'#849aa8',lineHeight:1.45}}>Two-finger gripper attached to the tool flange. Open/close commands drive MuJoCo slide actuators when physics is running; the orange free-body block responds to finger and environment contacts. This is a simplified simulation, not a calibrated gripper.</p></section>}
         {model ? <section><h3>IMPORTED MODEL</h3><p>Robot name <b>{model.robotName}</b></p><p>Movable joints <b>{model.joints.length}</b></p><p>Unsupported meshes <b>{model.unsupportedMeshes}</b></p></section>  : robotKind === 'ur5' ? <section><h3>END-EFFECTOR POSITION</h3><p>X <b>{position.x.toFixed(4)} m</b></p><p>Y <b>{position.y.toFixed(4)} m</b></p><p>Z <b>{position.z.toFixed(4)} m</b></p></section> : <section><h3>MODEL TYPE</h3><p>Robot <b>{robotKind === 'planar2r' ? 'Planar 2R' : 'Differential drive'}</b></p><p>Control inputs <b>{activeNames.length}</b></p></section>}
         <section><h3>VIRTUAL SENSORS</h3><p>LiDAR <b>36 beams · 360°</b></p><p>Camera detections <b>{yoloDetections.length} YOLO · {cameraTracks.filter(track => Date.now() - track.lastSeen < 700).length} sim</b></p><p>Moving objects <b>{dynamicObstacles.length} simulated</b></p><p>Front ultrasonic <b>{ultrasonicDistance.toFixed(2)} m</b></p><p>Nearest return <b>{Math.min(...lidarReadings.map(reading => reading.distance)).toFixed(2)} m</b></p></section>
