@@ -2,6 +2,13 @@
 
 A browser-based robotics engineering workspace built with React, TypeScript, Vite, Three.js and React Three Fiber.
 
+## Phase 1.5 — UR5 CB3 visual model
+
+- Replaced the plain bar-and-sphere arm with a more detailed CB3-style procedural assembly: pedestal/base stack, shoulder and elbow housings, tapered arm castings, joint trim rings, and a tool mounting flange.
+- Added a centralized UR5 CB3 reference specification in `src/robot/ur5CB3.ts` for standard DH dimensions, six joint ranges, and approximate visual envelope dimensions.
+- Forward kinematics now reads its dimensions from that shared specification.
+- Important: the current rendering is a procedural visual model informed by UR5 CB3 dimensions, not official Universal Robots CAD geometry. Accurate manufacturer meshes, detailed cable routing, and validated controller-specific limits remain future work.
+
 ## Phase 1.4 — UR5 position inverse kinematics
 
 - Set a target end-effector XYZ position in metres.
@@ -54,7 +61,7 @@ npm run build
 
 ## Current engineering scope
 
-The kinematics implementation uses a standard DH parameterization for the UR5. The displayed robot is a simplified link/joint visualization, not an official Universal Robots CAD model or a validated URDF import. Joint limits are currently broad interactive ranges rather than the final controller-specific limits. The playback motion is a visual demonstration, not a planned or dynamically validated trajectory. Position-only IK is available for the built-in UR5; tool orientation, collision detection, dynamics, and MuJoCo execution are not yet implemented.
+The kinematics implementation uses a standard DH parameterization for the UR5. The displayed UR5 CB3 is a detailed procedural visualization driven by the standard DH model, not an official Universal Robots CAD model. Joint ranges are configured as +/-360 degrees for interactive visualization; controller-specific restrictions and cable routing are not yet modeled. The playback motion is a visual demonstration, not a planned or dynamically validated trajectory. Position-only IK is available for the built-in UR5; tool orientation, collision detection, dynamics, and MuJoCo execution are not yet implemented.
 
 ## Roadmap
 
