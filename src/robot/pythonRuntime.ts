@@ -39,6 +39,9 @@ export type PythonRobotBridge = {
   readOdometry: () => { x: number; z: number; heading: number }
   readLidar: () => number[]
   readUltrasonic: () => number
+  navigateTo: (x: number, z: number) => boolean
+  cancelNavigation: () => void
+  readNavigationStatus: () => string
 }
 export async function runPythonProgram(code: string, bridge: PythonRobotBridge) {
   const pyodide = await loadRuntime()
@@ -52,6 +55,9 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge) 
   pyodide.globals.set('zemaReadOdometry', bridge.readOdometry)
   pyodide.globals.set('zemaLidarScan', bridge.readLidar)
   pyodide.globals.set('zemaUltrasonicRead', bridge.readUltrasonic)
+  pyodide.globals.set('zemaNavigateTo', bridge.navigateTo)
+  pyodide.globals.set('zemaCancelNavigation', bridge.cancelNavigation)
+  pyodide.globals.set('zemaNavigationStatus', bridge.readNavigationStatus)
   await pyodide.runPythonAsync(`def move_joints(angles):
     """Set all robot joints in degrees."""
     zemaMoveJoints(angles)
@@ -78,6 +84,15 @@ def lidar_scan():
 def ultrasonic_read():
     """Return the front ultrasonic distance in metres (maximum 2 m)."""
     return float(zemaUltrasonicRead())
+def navigate_to(x, z):
+    """Plan and start autonomous navigation to a world X/Z goal in metres (mobile robot only)."""
+    return bool(zemaNavigateTo(float(x), float(z)))
+def cancel_navigation():
+    """Stop autonomous navigation and cancel its active goal."""
+    zemaCancelNavigation()
+def navigation_status():
+    """Return idle, navigating, arrived, blocked, or no_path."""
+    return str(zemaNavigationStatus())
 `)
   await pyodide.runPythonAsync(code)
 }
