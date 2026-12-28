@@ -4,7 +4,8 @@ import { ContactShadows, Environment, Grid, OrbitControls } from '@react-three/d
 import { Activity, Box, Code2, Cpu, Crosshair, FolderOpen, Gauge, Grid3X3, Layers3, Move3D, Play, RotateCcw, Save, Settings2, SlidersHorizontal, Square, Terminal, Undo2, Redo2 } from 'lucide-react'
 import RobotArm from './robot/RobotArm'
 import { calculateUR5 } from './robot/ur5Kinematics'
-import { applyURDFJointValues, parseURDF, type LoadedURDF } from './robot/urdfLoader'\nimport { solveUR5PositionIK } from './robot/ur5InverseKinematics'
+import { applyURDFJointValues, parseURDF, type LoadedURDF } from './robot/urdfLoader'
+import { solveUR5PositionIK } from './robot/ur5InverseKinematics'
 
 const initial = [0, -90, 0, -90, 0, 0]
 const names = ['Base rotation', 'Shoulder', 'Elbow', 'Wrist 1', 'Wrist 2', 'Wrist 3']
@@ -16,7 +17,11 @@ function Scene({ joints, model, target }: { joints: number[]; model: LoadedURDF 
     <ambientLight intensity={0.75} />
     <directionalLight position={[5, 8, 5]} intensity={2.2} castShadow />
     <directionalLight position={[-5, 4, -4]} intensity={0.8} color="#79b9d8" />
-    {model ? <primitive object={model.group} /> : <RobotArm joints={joints} />}\n    <mesh position={target}>\n      <sphereGeometry args={[0.025, 20, 16]} />\n      <meshBasicMaterial color="#ffb454" />\n    </mesh>
+    {model ? <primitive object={model.group} /> : <RobotArm joints={joints} />}
+    <mesh position={target}>
+      <sphereGeometry args={[0.025, 20, 16]} />
+      <meshBasicMaterial color="#ffb454" />
+    </mesh>
     <Grid args={[4, 4]} cellSize={.1} cellThickness={.55} cellColor="#263747" sectionSize={.5} sectionColor="#3a5667" fadeDistance={5} infiniteGrid />
     <ContactShadows position={[0, .001, 0]} opacity={.42} scale={2.5} blur={2.5} far={1.5} />
     <Environment preset="city" />
@@ -27,7 +32,9 @@ function Scene({ joints, model, target }: { joints: number[]; model: LoadedURDF 
 export default function App() {
   const [joints, setJoints] = useState(initial)
   const [running, setRunning] = useState(false)
-  const [tab, setTab] = useState<'joints' | 'console' | 'target'>('joints')\n  const [target, setTarget] = useState<[number, number, number]>(() => { const p = calculateUR5(initial).endEffector; return [p.x, p.y, p.z] })\n  const [ikMessage, setIkMessage] = useState('Set a reachable XYZ target, then solve.')
+  const [tab, setTab] = useState<'joints' | 'console' | 'target'>('joints')
+  const [target, setTarget] = useState<[number, number, number]>(() => { const p = calculateUR5(initial).endEffector; return [p.x, p.y, p.z] })
+  const [ikMessage, setIkMessage] = useState('Set a reachable XYZ target, then solve.')
   const [model, setModel] = useState<LoadedURDF | null>(null)
   const [importError, setImportError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
@@ -48,7 +55,13 @@ export default function App() {
     }
   }
   const fk = useMemo(() => calculateUR5(joints), [joints])
-  const update = (i: number, v: number) => setJoints(old => old.map((x, j) => i === j ? v : x))\n  const solveTarget = () => {\n    if (model) { setIkMessage('Position IK currently supports the built-in UR5 model.'); return }\n    const result = solveUR5PositionIK({ x: target[0], y: target[1], z: target[2] }, joints)\n    setJoints(result.joints)\n    setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)\n  }
+  const update = (i: number, v: number) => setJoints(old => old.map((x, j) => i === j ? v : x))
+  const solveTarget = () => {
+    if (model) { setIkMessage('Position IK currently supports the built-in UR5 model.'); return }
+    const result = solveUR5PositionIK({ x: target[0], y: target[1], z: target[2] }, joints)
+    setJoints(result.joints)
+    setIkMessage(`${result.converged ? 'Target reached' : 'Best solution found'} · residual ${(result.error * 1000).toFixed(1)} mm · ${result.iterations} iterations`)
+  }
   const position = fk.endEffector
   return <main className="app">
     <header className="topbar">
