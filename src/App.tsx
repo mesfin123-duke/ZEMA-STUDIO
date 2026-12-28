@@ -50,7 +50,7 @@ export default function App() {
   const [robotKind, setRobotKind] = useState<RobotKind>('ur5')
   const [mobilePose, setMobilePose] = useState<MobilePose>(resetMobilePose)
   const [physicsRunning, setPhysicsRunning] = useState(false)
-  const handlePhysicsPose = useCallback((pose: MobilePose) => { mobilePoseRef.current = pose; setMobilePose(pose) }, [])
+  const handlePhysicsPose = useCallback((pose: MobilePose) => setMobilePose(pose), [])
   const handlePhysicsRunning = useCallback((value: boolean) => setPhysicsRunning(value), [])
   const [collisionMessage, setCollisionMessage] = useState('No collision')
   const [dynamicObstacles, setDynamicObstacles] = useState<DynamicObstacle[]>(() => getDynamicObstacles(0))
