@@ -22,6 +22,11 @@ export type UR5PhysicsTelemetry = {
   peakJointTorque: number
   toolForceMagnitude: number
   toolTorqueMagnitude: number
+  selfCollisionCount: number
+  environmentCollisionCount: number
+  objectCollisionCount: number
+  intendedGraspContacts: number
+  collisionEvents: Array<{kind:string;geomA:string;geomB:string;penetration:number}>
 }
 
 const UR5_CB3_MJCF = `
@@ -40,23 +45,23 @@ const UR5_CB3_MJCF = `
       <geom name="base_cylinder" type="cylinder" size="0.12 0.06" mass="4.0" rgba="0.20 0.31 0.38 1"/>
       <body name="shoulder_pan_link" pos="0 0 0.06">
         <joint name="shoulder_pan_joint" type="hinge" axis="0 0 1"/>
-        <geom type="cylinder" size="0.085 0.055" pos="0 0 0.015" mass="1.8" rgba="0.15 0.48 0.55 1"/>
+        <geom name="shoulder_pan_geom" type="cylinder" size="0.085 0.055" pos="0 0 0.015" mass="1.8" rgba="0.15 0.48 0.55 1"/>
         <body name="shoulder_lift_link" pos="0 0 0.04">
           <joint name="shoulder_lift_joint" type="hinge" axis="0 1 0"/>
-          <geom type="capsule" fromto="0 0 0 -0.2125 0 0" size="0.075" mass="3.7" rgba="0.72 0.77 0.81 1"/>
-          <geom type="sphere" pos="-0.425 0 0" size="0.078" mass="0.5" rgba="0.15 0.48 0.55 1"/>
+          <geom name="shoulder_lift_geom" type="capsule" fromto="0 0 0 -0.2125 0 0" size="0.075" mass="3.7" rgba="0.72 0.77 0.81 1"/>
+          <geom name="shoulder_lift_tip_geom" type="sphere" pos="-0.425 0 0" size="0.078" mass="0.5" rgba="0.15 0.48 0.55 1"/>
           <body name="elbow_link" pos="-0.425 0 0">
             <joint name="elbow_joint" type="hinge" axis="0 1 0"/>
-            <geom type="capsule" fromto="0 0 0 -0.196125 0 0" size="0.060" mass="2.6" rgba="0.72 0.77 0.81 1"/>
+            <geom name="elbow_geom" type="capsule" fromto="0 0 0 -0.196125 0 0" size="0.060" mass="2.6" rgba="0.72 0.77 0.81 1"/>
             <body name="wrist_1_link" pos="-0.39225 0 0">
               <joint name="wrist_1_joint" type="hinge" axis="0 1 0"/>
-              <geom type="cylinder" size="0.052 0.055" euler="0 90 0" mass="1.2" rgba="0.15 0.48 0.55 1"/>
+              <geom name="wrist_1_geom" type="cylinder" size="0.052 0.055" euler="0 90 0" mass="1.2" rgba="0.15 0.48 0.55 1"/>
               <body name="wrist_2_link" pos="0 0 0.10915">
                 <joint name="wrist_2_joint" type="hinge" axis="0 0 1"/>
-                <geom type="cylinder" size="0.047 0.045" euler="0 90 0" mass="0.9" rgba="0.72 0.77 0.81 1"/>
+                <geom name="wrist_2_geom" type="cylinder" size="0.047 0.045" euler="0 90 0" mass="0.9" rgba="0.72 0.77 0.81 1"/>
                 <body name="wrist_3_link" pos="0 0 0.09465">
                   <joint name="wrist_3_joint" type="hinge" axis="0 1 0"/>
-                  <geom type="cylinder" size="0.041 0.041" euler="0 90 0" mass="0.65" rgba="0.15 0.48 0.55 1"/>
+                  <geom name="wrist_3_geom" type="cylinder" size="0.041 0.041" euler="0 90 0" mass="0.65" rgba="0.15 0.48 0.55 1"/>
                   <geom name="tool_flange" type="cylinder" size="0.038 0.025" pos="0 0 0.04115" mass="0.25" rgba="0.85 0.57 0.20 1"/>
                   <body name="gripper_mount" pos="0 0 0.075">
                     <geom name="gripper_palm" type="box" size="0.055 0.038 0.018" mass="0.18" rgba="0.18 0.34 0.42 1"/><site name="tool_ft_site" pos="0 0 0.018" size="0.006" rgba="0.2 0.9 0.7 0.3"/>
@@ -101,6 +106,8 @@ const UR5_CB3_MJCF = `
   </sensor>
 </mujoco>`
 
+const ROBOT_GEOM_NAMES = ['base_cylinder','shoulder_pan_geom','shoulder_lift_geom','shoulder_lift_tip_geom','elbow_geom','wrist_1_geom','wrist_2_geom','wrist_3_geom','tool_flange','gripper_palm','left_finger_geom','left_finger_pad','right_finger_geom','right_finger_pad']
+const GRIPPER_PAD_GEOMS = new Set(['left_finger_pad','right_finger_pad'])
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 export class ZemaMuJoCoUR5 {
   private mujoco: any
@@ -113,9 +120,16 @@ export class ZemaMuJoCoUR5 {
   private graspStableSeconds = 0
   private safetyState: 'NORMAL' | 'PROTECTIVE_STOP' | 'EMERGENCY_STOP' = 'NORMAL'
   private safetyReason = ''
+  private geomNames = new Map<number,string>()
+  private groundGeomId = -1
+  private objectGeomId = -1
   private safetyLimits = { toolForce: 150, toolTorque: 25, jointTorque: 110, jointSpeed: 220, gripperForce: 32, contactPairs: 14 }
   private constructor(m: any, model: any, data: any, initial: number[]) {
     this.mujoco=m; this.model=model; this.data=data
+    const resolveGeomId=(name:string):number=>{const item=this.model.geom(name);const raw=item?.id;const id=Number(typeof raw==='function'?raw.call(item):raw);item?.delete?.();return Number.isFinite(id)?id:-1}
+    for(const name of ROBOT_GEOM_NAMES){const id=resolveGeomId(name);if(id>=0)this.geomNames.set(id,name)}
+    this.groundGeomId=resolveGeomId('ground')
+    this.objectGeomId=resolveGeomId('grasp_test_object_geom')
     this.target=initial.map(v=>v*Math.PI/180)
   }
   static async create(initialDegrees: number[]) {
@@ -165,8 +179,36 @@ export class ZemaMuJoCoUR5 {
     const peakJointSpeed=Math.max(...Array.from({length:6},(_,i)=>Math.abs(v[i]*180/Math.PI)))
     const peakJointTorque=Math.max(...Array.from({length:6},(_,i)=>Math.abs(Number(f[i]??0))))
     const toolForceMagnitude=Math.hypot(...toolForce), toolTorqueMagnitude=Math.hypot(...toolTorque)
+    const collisionEvents:Array<{kind:string;geomA:string;geomB:string;penetration:number}>=[]
+    let selfCollisionCount=0,environmentCollisionCount=0,objectCollisionCount=0,intendedGraspContacts=0
+    const contactVector=this.data.contact
+    try {
+      for(let i=0;i<contactVector.size();i++){
+        const contact=contactVector.get(i)
+        if(!contact)continue
+        const idA=Number(contact.geom1 ?? contact.geom?.[0] ?? -1)
+        const idB=Number(contact.geom2 ?? contact.geom?.[1] ?? -1)
+        const nameA=this.geomNames.get(idA) ?? (idA===this.groundGeomId?'ground':idA===this.objectGeomId?'grasp_test_object_geom':`geom_${idA}`)
+        const nameB=this.geomNames.get(idB) ?? (idB===this.groundGeomId?'ground':idB===this.objectGeomId?'grasp_test_object_geom':`geom_${idB}`)
+        const robotA=this.geomNames.has(idA),robotB=this.geomNames.has(idB)
+        const objectA=idA===this.objectGeomId,objectB=idB===this.objectGeomId
+        const groundA=idA===this.groundGeomId,groundB=idB===this.groundGeomId
+        let kind:string|null=null
+        if(robotA&&robotB){selfCollisionCount++;kind='SELF_COLLISION'}
+        else if((robotA&&objectB)||(robotB&&objectA)){
+          const robotName=robotA?nameA:nameB
+          if(GRIPPER_PAD_GEOMS.has(robotName)){intendedGraspContacts++;kind='GRASP_CONTACT'}
+          else{objectCollisionCount++;kind='OBJECT_COLLISION'}
+        }else if((robotA&&groundB)||(robotB&&groundA)){
+          const robotName=robotA?nameA:nameB
+          if(robotName!=='base_cylinder'){environmentCollisionCount++;kind='ENVIRONMENT_COLLISION'}
+        }
+        if(kind&&collisionEvents.length<12)collisionEvents.push({kind,geomA:nameA,geomB:nameB,penetration:Math.max(0,-Number(contact.dist??0))})
+        contact.delete?.()
+      }
+    } finally {contactVector.delete?.()}
     if(this.safetyState==='NORMAL') {
-      const reason = toolForceMagnitude>this.safetyLimits.toolForce ? 'TOOL FORCE LIMIT' : toolTorqueMagnitude>this.safetyLimits.toolTorque ? 'TOOL TORQUE LIMIT' : peakJointTorque>this.safetyLimits.jointTorque ? 'JOINT TORQUE LIMIT' : peakJointSpeed>this.safetyLimits.jointSpeed ? 'JOINT SPEED LIMIT' : Math.max(...Array.from({length:2},(_,i)=>Math.abs(Number(f[6+i]??0))))>this.safetyLimits.gripperForce ? 'GRIPPER FORCE LIMIT' : Number(this.data.ncon)>this.safetyLimits.contactPairs ? 'CONTACT COUNT LIMIT' : ''
+      const reason = toolForceMagnitude>this.safetyLimits.toolForce ? 'TOOL FORCE LIMIT' : toolTorqueMagnitude>this.safetyLimits.toolTorque ? 'TOOL TORQUE LIMIT' : peakJointTorque>this.safetyLimits.jointTorque ? 'JOINT TORQUE LIMIT' : peakJointSpeed>this.safetyLimits.jointSpeed ? 'JOINT SPEED LIMIT' : Math.max(...Array.from({length:2},(_,i)=>Math.abs(Number(f[6+i]??0))))>this.safetyLimits.gripperForce ? 'GRIPPER FORCE LIMIT' : selfCollisionCount>0 ? 'ROBOT SELF-COLLISION' : environmentCollisionCount>0 ? 'ROBOT-ENVIRONMENT COLLISION' : objectCollisionCount>0 ? 'UNINTENDED ROBOT-OBJECT COLLISION' : ''
       if(reason){this.safetyState='PROTECTIVE_STOP';this.safetyReason=reason;this.target=Array.from({length:6},(_,i)=>q[i]*180/Math.PI)}
     }
     return {
@@ -177,7 +219,7 @@ export class ZemaMuJoCoUR5 {
         jointVelocities:Array.from({length:6},(_,i)=>v[i]*180/Math.PI),
         actuatorForces:Array.from({length:6},(_,i)=>f[i]),
         gripperOpening:50+(Math.max(q[6] ?? 0,0)+Math.max(q[7] ?? 0,0))*1000,
-        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, safetyState:this.safetyState, safetyReason:this.safetyReason, peakJointSpeed, peakJointTorque, toolForceMagnitude, toolTorqueMagnitude
+        gripperForces:[Number(f[6] ?? 0),Number(f[7] ?? 0)], objectPosition, toolForce, toolTorque, leftPadForce, rightPadForce, graspQuality, graspStatus, graspStableSeconds:this.graspStableSeconds, safetyState:this.safetyState, safetyReason:this.safetyReason, peakJointSpeed, peakJointTorque, toolForceMagnitude, toolTorqueMagnitude, selfCollisionCount, environmentCollisionCount, objectCollisionCount, intendedGraspContacts, collisionEvents
       }
     }
   }
