@@ -241,7 +241,7 @@ else:
 - Refined the workspace header with live simulation-mode identification, WebAssembly engine labeling, and an explicit notice that the product is not safety-certified.
 - Added an engineering-readiness inspector covering browser execution, dynamics availability, motion-validation status, hardware connectivity, and the simulation-only safety scope.
 - Improved keyboard focus visibility, disabled-control affordances, and responsive layouts for narrower screens.
-- This is an engineering-workspace foundation, not a claim of industrial certification. The current UR5 visual/dynamics model remains approximate; the parallel gripper is visual-only; Python execution is still on the browser main thread; robot-specific safety validation, validated trajectory limits, verified grasp/contact behaviour, and hardware interfaces remain subsequent implementation work.
+- This is an engineering-workspace foundation, not a claim of industrial certification. The current UR5 visual/dynamics model remains approximate; the parallel gripper is visual-only; Python now runs in a terminable Web Worker; robot-specific safety validation, validated trajectory limits, verified grasp/contact behaviour, and hardware interfaces remain subsequent implementation work.
 
 ## Industrial upgrade sequence
 
@@ -250,3 +250,8 @@ else:
 3. Couple tool geometry and grasp constraints to MuJoCo contact simulation.
 4. Add configurable safety envelopes, collision monitoring, fault states, and simulation emergency-stop behaviour.
 5. Add validated robot model imports, ROS 2 / PLC integration adapters, simulation logs, and engineering reports.
+
+
+## Python runtime isolation
+
+Python programs run in a dedicated classic Web Worker with Pyodide. The Stop action terminates that worker, including CPU-bound loops that do not yield, and the next run creates a fresh worker/runtime. Robot commands and logs are forwarded to the main application thread; sensor and navigation reads use periodically refreshed snapshots. A command being sent to the application is not proof that a physical robot executed it. This remains browser simulation, not a certified emergency stop for connected hardware.
