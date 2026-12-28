@@ -2,6 +2,15 @@
 
 A browser-based robotics engineering workspace built with React, TypeScript, Vite, Three.js and React Three Fiber.
 
+## Phase 1.3 — URDF import foundation
+
+- Import a local `.urdf` or `.xml` robot description from the workspace toolbar.
+- Build link/joint hierarchies from URDF parent-child relationships and joint origins/axes.
+- Render primitive box, cylinder, and sphere visuals with URDF colors.
+- Control revolute and continuous joints using generated sliders.
+- Includes a sample 2R robot at `public/examples/planar-2r.urdf`.
+- External mesh assets (STL/DAE), prismatic controls, and mimic joints are not yet supported.
+
 ## Phase 1.2 — UR5 kinematics foundation
 
 - Six revolute joint controls.
@@ -9,6 +18,8 @@ A browser-based robotics engineering workspace built with React, TypeScript, Vit
 - Live end-effector XYZ position in the inspector.
 - Simplified 3D link visualization driven by the computed joint-frame origins.
 - Scene axes and metric workspace grid.
+
+Try the sample URDF: [planar-2r.urdf](https://zema-studio.onrender.com/examples/planar-2r.urdf). Download it, then use **Import URDF** in the workspace.
 
 ## Run locally
 
