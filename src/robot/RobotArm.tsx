@@ -99,8 +99,8 @@ function Gripper({ position, quaternion, open }: {
   const gap = open ? 0.052 : 0.012
   return <group position={position} quaternion={quaternion}>
     {/* ISO-style tool flange and adapter */}
-    <mesh position={[0,0,0.018]} castShadow>
-      <cylinderGeometry args={[0.052,0.06,0.035,48]}/>
+    <mesh position={[0,0,0.012]} castShadow>
+      <cylinderGeometry args={[0.038,0.038,0.024,48]}/>
       <meshStandardMaterial color={MAT.graphite} metalness={0.82} roughness={0.25}/>
     </mesh>
     <mesh position={[0,0,0.044]} castShadow>
