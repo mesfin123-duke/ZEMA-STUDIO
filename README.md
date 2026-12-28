@@ -44,9 +44,17 @@ Open the local Vite URL printed in the terminal.
 npm run build
 ```
 
+## Functional workspace controls
+
+- **Run/Pause:** plays a repeatable six-joint demonstration motion for the built-in UR5 or imported revolute-joint model.
+- **Undo/Redo:** restores recent manual joint edits.
+- **Export pose:** downloads a JSON snapshot containing the robot name, joint angles, units, and current end-effector position.
+- **Reset pose:** returns the active model to its home joint values.
+- **XYZ position IK:** solves a position-only target for the built-in UR5.
+
 ## Current engineering scope
 
-The kinematics implementation uses a standard DH parameterization for the UR5. The displayed robot is a simplified link/joint visualization, not an official Universal Robots CAD model or a validated URDF import. Joint limits are currently broad interactive ranges rather than the final controller-specific limits. The Run button is a UI state only. There is not yet inverse kinematics, trajectory planning, collision detection, dynamics, or MuJoCo execution.
+The kinematics implementation uses a standard DH parameterization for the UR5. The displayed robot is a simplified link/joint visualization, not an official Universal Robots CAD model or a validated URDF import. Joint limits are currently broad interactive ranges rather than the final controller-specific limits. The playback motion is a visual demonstration, not a planned or dynamically validated trajectory. Position-only IK is available for the built-in UR5; tool orientation, collision detection, dynamics, and MuJoCo execution are not yet implemented.
 
 ## Roadmap
 
