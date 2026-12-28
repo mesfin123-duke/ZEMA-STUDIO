@@ -50,10 +50,10 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
     }).catch(reason=>{if(!cancelled){setError(reason instanceof Error?reason.message:String(reason));setStatus('MuJoCo failed to initialize')}})
     return ()=>{cancelled=true;cancelAnimationFrame(frame);runningRef.current=false;setRunning(false);onRunningChange(false);engine?.dispose();engineRef.current=null}
   },[active,onJoints,onObjectPosition,onGraspTelemetry,onRunningChange,onSafetyTelemetry])
-  useEffect(()=>{if(emergencyStopRequest&&engineRef.current){engineRef.current.emergencyStop();runningRef.current=false;setRunning(false);onRunningChange(false);setStatus('EMERGENCY STOP LATCHED')}},[emergencyStopRequest,onRunningChange])
+  useEffect(()=>{if(emergencyStopRequest&&engineRef.current){engineRef.current.emergencyStop();setStatus('EMERGENCY STOP LATCHED · drive commands disabled')}},[emergencyStopRequest,onRunningChange])
   const toggle=()=>{const next=!runningRef.current;runningRef.current=next;setRunning(next);onRunningChange(next);setStatus(next?'UR5 + gripper contact dynamics running':'Physics paused')}
   const reset=()=>{engineRef.current?.reset(targetRef.current);setTelemetry(null);onSafetyReset();setStatus('Physics and safety latch reset')}
-  const emergencyStop=()=>{engineRef.current?.emergencyStop();runningRef.current=false;setRunning(false);onRunningChange(false);setStatus('EMERGENCY STOP LATCHED')}
+  const emergencyStop=()=>{engineRef.current?.emergencyStop();setStatus('EMERGENCY STOP LATCHED · drive commands disabled')}
   if(!active)return null
   return <section style={{margin:'12px 0',padding:12,border:'1px solid #2c4555',borderRadius:9,background:'#101b25',color:'#b9cbd6',fontSize:11}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',marginBottom:9}}><b style={{color:'#e2edf3',letterSpacing:1}}>UR5 CB3 · MUJOCO CONTACT</b><span style={{color:error?'#ff8f8f':running?'#5ce0a2':'#8ca4b2'}}>{running?'● RUNNING':'● PAUSED'}</span></div>
