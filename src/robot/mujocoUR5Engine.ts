@@ -46,7 +46,7 @@ const UR5_CB3_MJCF = `
   <worldbody>
     <light pos="1 -1 2.5" dir="-0.3 0.2 -1"/>
     <geom name="ground" type="plane" size="3 3 0.1" rgba="0.16 0.21 0.26 1"/>
-    ${WORKCELL_COLLIDERS.map(item => `<geom name="workcell_${item.id.replace(/-/g,'_')}" type="box" pos="${item.x} ${-item.z} ${item.height/2}" size="${item.width/2} ${item.depth/2} ${item.height/2}" mass="0" rgba="0.35 0.42 0.48 1" friction="1.2 0.05 0.005"/>`).join('\\n    ')}
+    ${WORKCELL_COLLIDERS.map(item => `<geom name="workcell_${item.id.replace(/-/g,'_')}" type="box" pos="${item.x} ${-item.z} ${item.height/2}" size="${item.width/2} ${item.depth/2} ${item.height/2}" mass="0" rgba="0.35 0.42 0.48 1" friction="1.2 0.05 0.005"/>`).join('\n    ')}
     <body name="base" pos="0 0 0.12">
       <geom name="base_cylinder" type="cylinder" size="0.12 0.06" mass="4.0" rgba="0.20 0.31 0.38 1"/>
       <body name="shoulder_pan_link" pos="0 0 0.06">
