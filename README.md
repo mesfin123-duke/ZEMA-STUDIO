@@ -266,3 +266,17 @@ Python programs run in a dedicated classic Web Worker with Pyodide. The Stop act
 - Python `move_joints([...])` now queues a planned trajectory for the built-in six-axis UR5. Planar and mobile robot commands retain their existing command path.
 - If MuJoCo UR5 physics is running, the trajectory provides a changing position reference to the existing torque-limited MuJoCo servos; it does not bypass the dynamics solver.
 - Limitations: the default limits are simulation configuration values, not certified UR controller limits. This phase plans in joint space only; it does not perform Cartesian path planning, self-collision checking, singularity analysis, payload compensation, or hardware execution. Imported URDF and Planar 2R trajectories are not yet enabled.
+
+
+## Phase 2.3 — Gripper and contact physics
+
+The built-in UR5 CB3 MuJoCo model now includes:
+- Two independently modeled prismatic gripper fingers with position actuators.
+- Frictional finger pads and a free-body grasp test block.
+- MuJoCo collision/contact solving for the robot, fingers, block and environment.
+- Gripper opening and actuator-force telemetry, total contact-pair count, and a 3D viewport marker driven by the simulated block pose.
+- Existing UI and Python controls: **Open gripper**, **Close gripper**, `gripper_open()`, `gripper_close()`, and `set_gripper(0.0..1.0)`.
+
+Start UR5 MuJoCo physics before expecting the jaw command to actuate the physics model. Move the arm so the test block is between the fingers, then close the gripper. The orange block is a free body and will respond to contact forces.
+
+This remains an approximate educational model. The test block begins at a fixed world pose; the contact count includes all model contacts, not only grasp contacts. Finger geometry, friction, masses, motor forces and UR5 dynamics are not manufacturer-calibrated. No real robot, controller, safety PLC, or certified emergency stop is connected.
