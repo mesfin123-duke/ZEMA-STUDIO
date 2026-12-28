@@ -88,9 +88,11 @@ const UR5_CB3_MJCF = `
                   <geom name="wrist_3_geom" type="cylinder" size="0.041 0.041" mass="0.65" rgba="0.15 0.48 0.55 1"/>
                   <!-- A6: d6=0.0823 m; flange and tool are mounted at this frame. -->
                   <body name="tool_flange_link" pos="0 0 0.0823">
-                    <geom name="tool_flange" type="cylinder" size="0.038 0.012" mass="0.25" rgba="0.85 0.57 0.20 1"/>
+                    <geom name="tool_flange" type="cylinder" pos="0 0 0.012" size="0.038 0.012" mass="0.25" rgba="0.85 0.57 0.20 1"/>
+                    <geom name="tool_adapter" type="cylinder" pos="0 0 0.044" size="0.044 0.009" mass="0.04" rgba="0.58 0.66 0.71 1"/>
                     <body name="gripper_mount" pos="0 0 0.079">
                       <geom name="gripper_palm" type="box" size="0.058 0.046 0.029" mass="0.18" rgba="0.18 0.34 0.42 1"/>
+                      <geom name="gripper_cover" type="box" pos="0 0 0.032" size="0.043 0.034 0.006" mass="0.02" rgba="0.08 0.66 0.56 1"/>
                       <site name="tool_ft_site" pos="0 0 0.018" size="0.006" rgba="0.2 0.9 0.7 0.3"/>
                       <!-- Closed jaw centres at +/-12 mm; 40 mm slide opens each jaw outward. -->
                       <body name="left_finger" pos="-0.012 0 -0.064">
@@ -137,7 +139,7 @@ const UR5_CB3_MJCF = `
   </sensor>
 </mujoco>`
 
-const ROBOT_GEOM_NAMES = ['base_cylinder','shoulder_pan_geom','shoulder_lift_geom','shoulder_lift_tip_geom','elbow_geom','wrist_1_geom','wrist_2_geom','wrist_3_geom','tool_flange','gripper_palm','left_finger_geom','left_finger_pad','right_finger_geom','right_finger_pad']
+const ROBOT_GEOM_NAMES = ['base_cylinder','shoulder_pan_geom','shoulder_lift_geom','shoulder_lift_tip_geom','elbow_geom','wrist_1_geom','wrist_2_geom','wrist_3_geom','tool_flange','tool_adapter','gripper_palm','gripper_cover','left_finger_geom','left_finger_pad','right_finger_geom','right_finger_pad']
 const GRIPPER_PAD_GEOMS = new Set(['left_finger_pad','right_finger_pad'])
 const WORKCELL_GEOM_NAMES = WORKCELL_COLLIDERS.map(item => 'workcell_' + item.id.replace(/-/g,'_'))
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
