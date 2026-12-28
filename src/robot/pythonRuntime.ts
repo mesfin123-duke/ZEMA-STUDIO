@@ -40,6 +40,7 @@ export type PythonRobotBridge = {
   readLidar: () => number[]
   readUltrasonic: () => number
   readCameraDetections: () => string
+  readYoloDetections: () => string
   navigateTo: (x: number, z: number) => boolean
   cancelNavigation: () => void
   readNavigationStatus: () => string
@@ -57,6 +58,7 @@ export async function runPythonProgram(code: string, bridge: PythonRobotBridge) 
   pyodide.globals.set('zemaLidarScan', bridge.readLidar)
   pyodide.globals.set('zemaUltrasonicRead', bridge.readUltrasonic)
   pyodide.globals.set('zemaCameraDetections', bridge.readCameraDetections)
+  pyodide.globals.set('zemaYoloDetections', bridge.readYoloDetections)
   pyodide.globals.set('zemaNavigateTo', bridge.navigateTo)
   pyodide.globals.set('zemaCancelNavigation', bridge.cancelNavigation)
   pyodide.globals.set('zemaNavigationStatus', bridge.readNavigationStatus)
@@ -90,6 +92,10 @@ def camera_detections():
     \"\"\"Return visible camera tracks with world position, confidence, range and estimated velocity.\"\"\"
     import json
     return json.loads(zemaCameraDetections())
+def yolo_detections():
+    """Return image-based YOLO detections and normalized bounding boxes."""
+    import json
+    return json.loads(zemaYoloDetections())
 def navigate_to(x, z):
     """Plan and start autonomous navigation to a world X/Z goal in metres (mobile robot only)."""
     return bool(zemaNavigateTo(float(x), float(z)))
