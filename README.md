@@ -333,3 +333,14 @@ log("Grasp state: " + grasp["graspStatus"])
 - Contact between a robot link and a workcell collider triggers the existing simulation protective-stop latch. Intended gripper-pad contact with the grasp test object remains separately classified.
 - The workcell colliders are static. Moving conveyors, moving equipment, dynamic pallets, safety scanners/zones and physical hardware interfaces are not included in this phase.
 - The simplified UR5 and environment dimensions are educational approximations. The simulation is not safety-rated and must not be used to validate a real industrial cell without engineering verification.
+
+
+## Phase 2.8 — Dynamic Industrial Workcell
+
+- Adds a free-body production package to the MuJoCo UR5 model, positioned on the central conveyor and supported by the static conveyor collision geometry.
+- Conveyor control supports start/stop and adjustable belt speed from 0.02 to 0.30 m/s. The package is driven along the belt track while the conveyor is running and recirculates to the infeed when it reaches the end.
+- The package remains a MuJoCo free body: gravity, contact and robot interaction are handled by the physics solver. When lifted clear of the belt, conveyor drive is suspended so the robot can perform a pick-and-place test.
+- The Three.js viewport displays the package position reported by MuJoCo and animates conveyor slats while the conveyor is running.
+- Python APIs: `conveyor_start()`, `conveyor_stop()`, and `conveyor_set_speed(0.12)` (metres per second).
+- The moving package is classified as an intended grasp contact when contacted by either gripper pad; other robot/package contacts are treated as unintended object collisions by the existing protective-stop demonstration logic.
+- This phase models one moving package and one straight conveyor. It does not implement a true moving belt contact surface, conveyor encoder feedback, multiple package queues, PLC integration, safety-rated zones, or physical hardware control. Validate MuJoCo browser behavior before relying on simulation results.
