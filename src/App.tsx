@@ -84,6 +84,7 @@ export default function App() {
   const [pythonCode, setPythonCode] = useState('move_joints([0, -90, -90, -90, 90, 0])\nlog("UR5 command sent")')
   const [pythonOutput, setPythonOutput] = useState('Python console ready. Run a program to control the selected robot.')
   const [pythonBusy, setPythonBusy] = useState(false)
+  const pythonAbortRef = useRef<AbortController | null>(null)
   const [running, setRunning] = useState(false)
   const [tab, setTab] = useState<'joints' | 'console' | 'target' | 'code'>('joints')
   const [target, setTarget] = useState<[number, number, number]>(() => { const p = calculateUR5(initial).endEffector; return [p.x, p.y, p.z] })
@@ -249,7 +250,18 @@ export default function App() {
     wheelCommand.current = { left: 0, right: 0 }
     setNavigationInfo({ status: 'idle', distance: 0, pathPoints: 0, expandedNodes: 0, goal: null })
   }
+  const stopProgram = () => {
+    const controller = pythonAbortRef.current
+    if (!controller) return
+    controller.abort()
+    pythonAbortRef.current = null
+    wheelCommand.current = { left: 0, right: 0 }
+    cancelNavigation()
+    setPythonOutput(old => old + "\nStop requested. Mobile drive command set to zero.\n")
+  }
   const runProgram = async () => {
+    const controller = new AbortController()
+    pythonAbortRef.current = controller
     setPythonBusy(true); setRunning(false); setPythonOutput('Starting browser Python runtime...\n')
     const log = (message: string) => setPythonOutput(old => old + message + (message.endsWith('\n') ? '' : '\n'))
     try {
@@ -258,7 +270,12 @@ export default function App() {
         setJoint: (index, angle) => { if (index < 0 || index >= activeNames.length) { log('Joint index out of range.'); return }; setJoints(old => { const next = old.map((v,i) => i === index ? Math.max(activeLimits[i][0], Math.min(activeLimits[i][1], Number(angle))) : v); if (robotKind === 'mobile') wheelCommand.current = { left: next[0] ?? 0, right: next[1] ?? 0 }; return next }) },
         moveLinear: (x,y,z) => { if (robotKind !== 'ur5' || model) { log('move_linear is currently available for the built-in UR5 only.'); return }; const result = solveUR5PositionIK({x:Number(x),y:Number(y),z:Number(z)}, joints); setJoints(result.joints); log('IK ' + (result.converged ? 'converged' : 'best effort') + ' · error ' + (result.error*1000).toFixed(1) + ' mm') },
         log,
-        wait: (seconds) => new Promise(resolve => window.setTimeout(resolve, Math.max(0, Math.min(30, Number(seconds)*1000)))),
+        wait: (seconds) => new Promise((resolve, reject) => {
+          if (controller.signal.aborted) { reject(new Error('Python program stopped by user.')); return }
+          const timer = window.setTimeout(() => { controller.signal.removeEventListener('abort', onAbort); resolve() }, Math.max(0, Math.min(30, Number(seconds)*1000)))
+          const onAbort = () => { window.clearTimeout(timer); reject(new Error('Python program stopped by user.')) }
+          controller.signal.addEventListener('abort', onAbort, { once: true })
+        }),
         drive: (left, right) => { if (robotKind !== 'mobile' || model) { log('drive(left, right) is only available for the built-in differential-drive robot.'); return }; cancelNavigation(); wheelCommand.current = { left: Number(left), right: Number(right) }; setJoints([Number(left), Number(right)]); log('Wheel speeds set · left ' + Number(left).toFixed(2) + ' rad/s · right ' + Number(right).toFixed(2) + ' rad/s') },
         navigateTo: (x, z) => { if (robotKind !== 'mobile' || model) { log('navigate_to(x, z) requires the built-in differential-drive robot.'); return false }; const ok = startNavigation(x, z); log(ok ? 'Navigation path planned. Goal: (' + x.toFixed(2) + ', ' + z.toFixed(2) + ')' : 'No safe path found. Check that the goal is inside the free workspace.'); return ok },
         cancelNavigation,
@@ -268,10 +285,10 @@ export default function App() {
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
         readCameraDetections: () => JSON.stringify(cameraTracksRef.current.filter(track => Date.now() - track.lastSeen < 700).map(track => ({ id: track.trackId, label: track.label, x: track.x, z: track.z, confidence: track.confidence, distance: track.distance, velocity_x: track.velocityX, velocity_z: track.velocityZ }))),
         readYoloDetections: () => JSON.stringify(yoloDetections),
-      })
+      }, controller.signal)
       log('Program finished.')
-    } catch (error) { log('Python error: ' + (error instanceof Error ? error.message : String(error))) }
-    finally { setPythonBusy(false) }
+    } catch (error) { log(controller.signal.aborted ? 'Program stopped by user.' : 'Python error: ' + (error instanceof Error ? error.message : String(error))) }
+    finally { if (pythonAbortRef.current === controller) pythonAbortRef.current = null; setPythonBusy(false) }
   }
   return <main className="app">
     <header className="topbar">
@@ -297,7 +314,7 @@ export default function App() {
         <div className="toolbar"><span><Move3D/> <SlidersHorizontal/> </span><b><i/> 3D VIEWPORT / PERSPECTIVE</b><button><Settings2 size={15}/> World</button></div>
         <div className="viewport"><Canvas shadows camera={{ position: [1.8, 1.35, 2.1], fov: 42 }} dpr={[1, 2]}><Scene joints={joints} model={model} target={target} robotKind={robotKind} mobilePose={mobilePose} lidarReadings={lidarReadings} navigationPath={navigationRef.current.path} dynamicObstacles={dynamicObstacles}/></Canvas><div className="hud"><small>ACTIVE MODEL</small><b>{model ? model.robotName : robotKind === 'ur5' ? 'UR5 CB3 · 6 AXIS ARM' : robotKind === 'planar2r' ? 'PLANAR 2R · 2 AXIS ARM' : 'DIFFERENTIAL DRIVE · MOBILE'}</b><span>{model ? 'Imported URDF model' : robotKind === 'ur5' ? 'UR5 CB3 standard DH forward kinematics' : robotKind === 'planar2r' ? 'Two-link planar kinematics' : 'Differential-drive kinematics · live odometry'}</span>{robotKind === 'mobile' && !model && <span>{collisionMessage}</span>}</div><div className="viewport-status"><i/> {physicsRunning || ur5PhysicsRunning ? 'MUJOCO PHYSICS RUNNING' : running ? 'KINEMATICS RUNNING' : 'SIMULATION READY'}</div></div>
         <div className="bottom"><nav><button className={tab === 'joints' ? 'active' : ''} onClick={() => setTab('joints')}><SlidersHorizontal/> Joint controls</button><button className={tab === 'target' ? 'active' : ''} onClick={() => setTab('target')}><Crosshair/> XYZ target</button><button className={tab === 'console' ? 'active' : ''} onClick={() => setTab('console')}><Terminal/> Console</button><button className={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')}><Code2/> Python</button><small>{robotKind === 'mobile' ? 'WHEEL SPEEDS IN RAD/S · POSITION IN METRES' : 'JOINT INPUTS IN DEGREES · MODEL DIMENSIONS IN METRES'}</small></nav>
-          {tab === 'code' ? <div className="python-panel"><div className="python-editor"><div className="python-toolbar"><b>PYTHON 3 · BROWSER RUNTIME</b><button className="run" onClick={runProgram} disabled={pythonBusy}>{pythonBusy ? 'Running…' : '▶ Run program'}</button></div><textarea spellCheck={false} value={pythonCode} onChange={e => setPythonCode(e.target.value)} placeholder={'# Control the selected robot\nmove_joints([0, -90, -90, -90, 90, 0])\nlog("Robot command sent")'}/></div><pre className="python-output">{pythonOutput}</pre></div> : tab === 'joints' ? <div className="joint-grid">{activeNames.map((n, i) => <label key={n}><span>{n}<b>{(joints[i] ?? 0).toFixed(1)}{robotKind === 'mobile' ? ' rad/s' : '°'}</b></span><input type="range" min={activeLimits[i][0]} max={activeLimits[i][1]} step={robotKind === 'mobile' ? '0.1' : '1'} value={joints[i] ?? 0} onChange={e => update(i, Number(e.target.value))}/><small>{robotKind === 'mobile' ? (i === 0 ? 'LEFT WHEEL · ' : 'RIGHT WHEEL · ') : 'J' + (i + 1) + ' · '}{activeLimits[i][0].toFixed(0)}{robotKind === 'mobile' ? ' rad/s' : '°'} <i>{activeLimits[i][1].toFixed(0)}{robotKind === 'mobile' ? ' rad/s' : '°'}</i></small></label>)}</div> : tab === 'target' ? <div className="target-panel"><div className="target-fields">{(['X', 'Y', 'Z'] as const).map((axis, index) => <label key={axis}>{axis} <small>METRES</small><input type="number" step="0.01" value={target[index]} onChange={e => setTarget(old => old.map((v, i) => i === index ? Number(e.target.value) : v) as [number, number, number])}/></label>)}</div><button className="run" onClick={solveTarget} disabled={!!model || robotKind !== 'ur5'}> <Crosshair size={14}/> Solve position IK</button><span>{ikMessage}</span></div> : <div className="console"><b>FK + IK ENGINE</b> Standard Denavit–Hartenberg forward kinematics plus damped-least-squares position inverse kinematics. The IK solver controls XYZ position only; tool orientation is not constrained. Physics and collision solving are not connected yet.</div>}
+          {tab === 'code' ? <div className="python-panel"><div className="python-editor"><div className="python-toolbar"><b>PYTHON 3 · BROWSER RUNTIME</b><div className="python-actions"><button className="run" onClick={runProgram} disabled={pythonBusy}>{pythonBusy ? 'Running…' : '▶ Run program'}</button><button className="secondary" onClick={stopProgram} disabled={!pythonBusy}><Square size={13}/> Stop</button></div></div><textarea spellCheck={false} value={pythonCode} onChange={e => setPythonCode(e.target.value)} placeholder={'# Control the selected robot\nmove_joints([0, -90, -90, -90, 90, 0])\nlog("Robot command sent")'}/></div><pre className="python-output">{pythonOutput}</pre></div> : tab === 'joints' ? <div className="joint-grid">{activeNames.map((n, i) => <label key={n}><span>{n}<b>{(joints[i] ?? 0).toFixed(1)}{robotKind === 'mobile' ? ' rad/s' : '°'}</b></span><input type="range" min={activeLimits[i][0]} max={activeLimits[i][1]} step={robotKind === 'mobile' ? '0.1' : '1'} value={joints[i] ?? 0} onChange={e => update(i, Number(e.target.value))}/><small>{robotKind === 'mobile' ? (i === 0 ? 'LEFT WHEEL · ' : 'RIGHT WHEEL · ') : 'J' + (i + 1) + ' · '}{activeLimits[i][0].toFixed(0)}{robotKind === 'mobile' ? ' rad/s' : '°'} <i>{activeLimits[i][1].toFixed(0)}{robotKind === 'mobile' ? ' rad/s' : '°'}</i></small></label>)}</div> : tab === 'target' ? <div className="target-panel"><div className="target-fields">{(['X', 'Y', 'Z'] as const).map((axis, index) => <label key={axis}>{axis} <small>METRES</small><input type="number" step="0.01" value={target[index]} onChange={e => setTarget(old => old.map((v, i) => i === index ? Number(e.target.value) : v) as [number, number, number])}/></label>)}</div><button className="run" onClick={solveTarget} disabled={!!model || robotKind !== 'ur5'}> <Crosshair size={14}/> Solve position IK</button><span>{ikMessage}</span></div> : <div className="console"><b>FK + IK ENGINE</b> Standard Denavit–Hartenberg forward kinematics plus damped-least-squares position inverse kinematics. The IK solver controls XYZ position only; tool orientation is not constrained. Physics and collision solving are not connected yet.</div>}
         </div>
       </section>
       <aside className="right">
