@@ -39,8 +39,8 @@ self.onmessage = async event => {
     runtime.globals.set("zemaNavigateTo", (x, z) => { command("navigateTo", [Number(x), Number(z)]); return true; });
     runtime.globals.set("zemaCancelNavigation", () => command("cancelNavigation"));
     runtime.globals.set("zemaWait", seconds => new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(30, Number(seconds) * 1000)))));
-    runtime.globals.set("zemaReadOdometry", () => snapshot.odometry);
-    runtime.globals.set("zemaLidarScan", () => snapshot.lidar);
+    runtime.globals.set("zemaReadOdometry", () => JSON.stringify(snapshot.odometry));
+    runtime.globals.set("zemaLidarScan", () => JSON.stringify(snapshot.lidar));
     runtime.globals.set("zemaUltrasonicRead", () => snapshot.ultrasonic);
     runtime.globals.set("zemaCameraDetections", () => snapshot.camera);
     runtime.globals.set("zemaYoloDetections", () => snapshot.yolo);
@@ -71,9 +71,11 @@ def drive(left, right):
     """Set differential-drive wheel speeds in rad/s."""
     zemaDrive(left, right)
 def odometry():
-    return dict(zemaReadOdometry().to_py() if hasattr(zemaReadOdometry(), "to_py") else zemaReadOdometry())
+    import json
+    return json.loads(zemaReadOdometry())
 def lidar_scan():
-    return list(zemaLidarScan().to_py() if hasattr(zemaLidarScan(), "to_py") else zemaLidarScan())
+    import json
+    return json.loads(zemaLidarScan())
 def ultrasonic_read():
     return float(zemaUltrasonicRead())
 def camera_detections():
