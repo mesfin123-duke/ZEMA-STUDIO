@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Grid, OrbitControls } from '@react-three/drei'
 import { Activity, Box, Code2, Cpu, Crosshair, FolderOpen, Gauge, Grid3X3, Layers3, Move3D, Play, RotateCcw, Save, Settings2, SlidersHorizontal, Square, Terminal, Undo2, Redo2 } from 'lucide-react'
@@ -42,7 +42,7 @@ function Scene({ joints, model, target, robotKind, mobilePose, lidarReadings, na
     {robotKind === 'ur5' && !model && <><mesh position={target}><sphereGeometry args={[0.025, 20, 16]} /><meshBasicMaterial color="#ffb454" /></mesh><mesh position={graspObjectPosition} castShadow receiveShadow><boxGeometry args={[0.06, 0.06, 0.06]} /><meshStandardMaterial color="#f29a36" metalness={0.12} roughness={0.55} /></mesh><mesh position={conveyorPackagePosition} castShadow receiveShadow><boxGeometry args={[0.11,0.09,0.11]}/><meshStandardMaterial color="#e97832" metalness={0.18} roughness={0.48}/></mesh></>}
     <Grid args={[4, 4]} cellSize={.1} cellThickness={.55} cellColor="#263747" sectionSize={.5} sectionColor="#3a5667" fadeDistance={5} infiniteGrid />
     <ContactShadows position={[0, .001, 0]} opacity={.42} scale={2.5} blur={2.5} far={1.5} />
-    <Environment preset="city" />
+    <Suspense fallback={null}><Environment preset="city" /></Suspense>
     <OrbitControls makeDefault target={[0, .35, 0]} minDistance={.7} maxDistance={4} />
   </>
 }
