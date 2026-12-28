@@ -44,11 +44,12 @@ function CameraScene({ pose, obstacles, onTracks, onCanvas }: {
   </>
 }
 
-export default function MobileCameraPanel({ active, pose, obstacles, onTracks }: {
+export default function MobileCameraPanel({ active, pose, obstacles, onTracks, onYoloDetections }: {
   active: boolean
   pose: MobilePose
   obstacles: DynamicObstacle[]
   onTracks: (tracks: CameraTrack[]) => void
+  onYoloDetections: (detections: YoloDetection[]) => void
 }) {
   const [tracks, setTracks] = useState<CameraTrack[]>([])
   const [yoloDetections,setYoloDetections]=useState<YoloDetection[]>([])
@@ -72,6 +73,7 @@ export default function MobileCameraPanel({ active, pose, obstacles, onTracks }:
       setModelStatus('YOLO active · '+file.name)
     }catch(error){
       sessionRef.current=null
+      setYoloDetections([]);onYoloDetections([])
       setModelStatus('Model load failed')
       setModelError(error instanceof Error?error.message:String(error))
     }
@@ -95,7 +97,7 @@ export default function MobileCameraPanel({ active, pose, obstacles, onTracks }:
       }finally{inferenceBusy.current=false}
     },650)
     return()=>window.clearInterval(timer)
-  },[active,modelReady])
+  },[active,modelReady,onYoloDetections])
   return <section style={{ margin: '14px 0', padding: 0, border: '1px solid #263747', borderRadius: 9, overflow: 'hidden', background: '#101a24' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 11px', fontSize: 10, letterSpacing: 1, color: '#a9bdca' }}>
       <b>ROBOT RGB CAMERA</b><span style={{ color: active ? '#5bd6a0' : '#8496a3' }}>{active ? 'LIVE · VIRTUAL' : 'MOBILE ROBOT ONLY'}</span>
