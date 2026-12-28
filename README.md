@@ -323,3 +323,13 @@ log("Grasp state: " + grasp["graspStatus"])
 - Intended finger-pad/object contact is reported as a grasp contact and does not itself trigger a collision stop. Base-to-ground support contact is ignored. Other classified robot contacts latch the existing protective-stop state.
 - The panel displays collision counts and recent contact geometry names with penetration depth.
 - This simplified MJCF does not yet include the Three.js environment obstacles as MuJoCo collision bodies. It is not a complete real-robot collision model or safety-rated system. Validate contact behavior in the browser before relying on results.
+
+
+## Phase 2.7 — Industrial Environment and Workcell Collision Integration
+
+- Adds `src/robot/workcellGeometry.ts` as the shared source of static workcell dimensions and ground-plane coordinates.
+- The Three.js scene and UR5 MuJoCo MJCF now use the same workbench, storage block, low platform, conveyor and parts-rack dimensions and positions.
+- MuJoCo creates named static collision boxes for each workcell item. Contact classification reports the exact workcell geometry and increments a dedicated workcell collision counter.
+- Contact between a robot link and a workcell collider triggers the existing simulation protective-stop latch. Intended gripper-pad contact with the grasp test object remains separately classified.
+- The workcell colliders are static. Moving conveyors, moving equipment, dynamic pallets, safety scanners/zones and physical hardware interfaces are not included in this phase.
+- The simplified UR5 and environment dimensions are educational approximations. The simulation is not safety-rated and must not be used to validate a real industrial cell without engineering verification.
