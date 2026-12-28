@@ -174,7 +174,13 @@ def production_complete(destination="A"):
     zemaProductionComplete(str(destination).upper())
 `);
     if (stopped) throw new Error("Program stopped by user.");
-    await runtime.runPythonAsync(message.code || "");
+    // Run editor programs inside an async function so top-level editor awaits
+    // (for example: await wait(1), await pick_and_place("A")) are valid Python.
+    const userCode = String(message.code || "").replace(/\\r\\n?/g, "\\n");
+    const indentedCode = userCode.split("\\n").map(line => "    " + line).join("\\n");
+    await runtime.runPythonAsync("async def __zema_user_main__():\\n" + (indentedCode || "    pass") + "\\n");
+    if (stopped) throw new Error("Program stopped by user.");
+    await runtime.runPythonAsync("__zema_user_main__()");
     if (!stopped) send("finished", {});
   } catch (error) {
     send(stopped ? "stopped" : "failed", { message: error && error.message ? error.message : String(error) });
