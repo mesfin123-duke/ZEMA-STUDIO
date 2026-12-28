@@ -300,6 +300,8 @@ export default function App() {
         readForceTorqueStatus: () => JSON.stringify(graspTelemetryRef.current),
         readSafetyStatus: () => JSON.stringify(safetyTelemetryRef.current),
         emergencyStop: () => { setEmergencyStopRequest(true); log('Simulation emergency-stop request sent.'); },
+        setConveyorRunning: (enabled) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};setConveyorRunning(enabled);log(enabled?'Conveyor started.':'Conveyor stopped.'); },
+        setConveyorSpeed: (speed) => { if(robotKind!=='ur5'||model){log('Conveyor controls require the built-in UR5 workcell.');return};const next=Math.max(0.02,Math.min(0.30,Number(speed)));setConveyorSpeed(next);log('Conveyor speed set to '+next.toFixed(2)+' m/s.'); },
         readOdometry: () => ({ ...mobilePoseRef.current }),
         readLidar: () => scanLidar(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current).map(reading => reading.distance),
         readUltrasonic: () => readUltrasonic(mobilePoseRef.current, DEFAULT_SENSOR_CONFIG, dynamicObstaclesRef.current),
