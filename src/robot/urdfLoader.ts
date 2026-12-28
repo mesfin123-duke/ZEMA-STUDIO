@@ -34,7 +34,8 @@ function originTransform(element: Element | null) {
 function materialFor(link: Element) {
   const materialName = link.querySelector('visual material')?.getAttribute('name')
   const color = materialName ? link.ownerDocument.querySelector(`material[name="${materialName}"] color`) : null
-  const rgba = color ? vector(color.getAttribute('rgba'), [0.68, 0.73, 0.79]) : [0.68, 0.73, 0.79]
+  const rgbaRaw = color?.getAttribute('rgba')?.trim().split(/\\s+/).map(Number) ?? []
+  const rgba = rgbaRaw.length >= 3 && rgbaRaw.slice(0, 3).every(Number.isFinite) ? rgbaRaw : [0.68, 0.73, 0.79]
   return new THREE.MeshStandardMaterial({
     color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
     metalness: 0.35,
