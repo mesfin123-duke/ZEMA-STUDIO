@@ -105,10 +105,6 @@ const UR5_CB3_MJCF = `
       <freejoint name="conveyor_package_free"/>
       <geom name="conveyor_package_geom" type="box" size="0.055 0.055 0.045" mass="0.25" friction="1.8 0.08 0.01" rgba="0.91 0.48 0.16 1"/>
     </body>
-    <body name="grasp_test_object" pos="0 -0.42 0.035">
-      <freejoint name="object_free"/>
-      <geom name="grasp_test_object_geom" type="box" size="0.03 0.03 0.03" mass="0.12" friction="1.4 0.06 0.006" rgba="0.95 0.58 0.19 1"/>
-    </body>
   </worldbody>
   <actuator>
     <motor name="motor_j1" joint="shoulder_pan_joint"/>
@@ -173,9 +169,11 @@ export class ZemaMuJoCoUR5 {
     const resolveGeomId=(name:string):number=>Number(this.mujoco.mj_name2id(this.model,this.mujoco.mjtObj.mjOBJ_GEOM.value,name))
     for(const name of ROBOT_GEOM_NAMES){const id=resolveGeomId(name);if(id>=0)this.geomNames.set(id,name)}
     this.groundGeomId=resolveGeomId('ground')
-    this.objectGeomId=resolveGeomId('grasp_test_object_geom')
-    this.objectBodyId=Number(this.mujoco.mj_name2id(this.model,this.mujoco.mjtObj.mjOBJ_BODY.value,'grasp_test_object'))
     this.conveyorPackageGeomId=resolveGeomId('conveyor_package_geom')
+    // The conveyor package is the single physical object used for detection,
+    // finger contact, grasp validation, lifting and placement.
+    this.objectGeomId=this.conveyorPackageGeomId
+    this.objectBodyId=Number(this.mujoco.mj_name2id(this.model,this.mujoco.mjtObj.mjOBJ_BODY.value,'conveyor_package'))
     const packageJointId=Number(this.mujoco.mj_name2id(this.model,this.mujoco.mjtObj.mjOBJ_JOINT.value,'conveyor_package_free'))
     if(packageJointId<0)throw new Error('MuJoCo conveyor package free joint was not found.')
     this.conveyorPackageQposAdr=Number(this.model.jnt_qposadr[packageJointId])
@@ -299,10 +297,10 @@ export class ZemaMuJoCoUR5 {
         if(!contact)continue
         const idA=Number(contact.geom1 ?? contact.geom?.[0] ?? -1)
         const idB=Number(contact.geom2 ?? contact.geom?.[1] ?? -1)
-        const nameA=this.geomNames.get(idA) ?? (idA===this.groundGeomId?'ground':idA===this.objectGeomId?'grasp_test_object_geom':idA===this.conveyorPackageGeomId?'conveyor_package_geom':`geom_${idA}`)
-        const nameB=this.geomNames.get(idB) ?? (idB===this.groundGeomId?'ground':idB===this.objectGeomId?'grasp_test_object_geom':idB===this.conveyorPackageGeomId?'conveyor_package_geom':`geom_${idB}`)
+        const nameA=this.geomNames.get(idA) ?? (idA===this.groundGeomId?'ground':idA===this.objectGeomId?'conveyor_package_geom':idA===this.conveyorPackageGeomId?'conveyor_package_geom':`geom_${idA}`)
+        const nameB=this.geomNames.get(idB) ?? (idB===this.groundGeomId?'ground':idB===this.objectGeomId?'conveyor_package_geom':idB===this.conveyorPackageGeomId?'conveyor_package_geom':`geom_${idB}`)
         const robotA=this.geomNames.has(idA),robotB=this.geomNames.has(idB)
-        const objectA=idA===this.objectGeomId||idA===this.conveyorPackageGeomId,objectB=idB===this.objectGeomId||idB===this.conveyorPackageGeomId
+        const objectA=idA===this.conveyorPackageGeomId,objectB=idB===this.conveyorPackageGeomId
         const groundA=idA===this.groundGeomId,groundB=idB===this.groundGeomId
         const workcellA=this.workcellGeomIds.has(idA),workcellB=this.workcellGeomIds.has(idB)
         let kind:string|null=null
