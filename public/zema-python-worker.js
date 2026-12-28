@@ -10,7 +10,8 @@ let snapshot = {
   ultrasonic: 2,
   camera: "[]",
   yolo: "[]",
-  navigation: "idle"
+  navigation: "idle",
+  forceTorque: "{}"
 };
 function send(type, payload) { self.postMessage({ type, ...payload }); }
 function command(name, args = []) { send("command", { name, args }); }
@@ -45,6 +46,7 @@ self.onmessage = async event => {
     runtime.globals.set("zemaCameraDetections", () => snapshot.camera);
     runtime.globals.set("zemaYoloDetections", () => snapshot.yolo);
     runtime.globals.set("zemaNavigationStatus", () => snapshot.navigation);
+    runtime.globals.set("zemaForceTorqueStatus", () => snapshot.forceTorque);
     await runtime.runPythonAsync(`
 def move_joints(angles):
     """Set all robot joints in degrees, or wheel inputs for mobile robot."""
@@ -90,6 +92,14 @@ def cancel_navigation():
     zemaCancelNavigation()
 def navigation_status():
     return str(zemaNavigationStatus())
+def grasp_status():
+    """Return live bilateral finger-contact and grasp-validation telemetry."""
+    import json
+    return json.loads(zemaForceTorqueStatus())
+def tool_wrench():
+    """Return tool force (N) and torque (Nm) in the tool sensor frame."""
+    import json
+    return json.loads(zemaForceTorqueStatus())
 `);
     if (stopped) throw new Error("Program stopped by user.");
     await runtime.runPythonAsync(message.code || "");
