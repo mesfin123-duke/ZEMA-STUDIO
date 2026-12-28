@@ -9,6 +9,7 @@ export type UR5Kinematics = {
   frames: THREE.Matrix4[]
   jointOrigins: THREE.Vector3[]
   endEffector: THREE.Vector3
+  toolQuaternion: THREE.Quaternion
 }
 
 function dh(theta: number, d: number, a: number, alpha: number) {
@@ -23,6 +24,14 @@ function dh(theta: number, d: number, a: number, alpha: number) {
 }
 
 // Convert the robot's Z-up DH coordinates into the Y-up Three.js scene.
+const DH_TO_SCENE = new THREE.Matrix4().set(
+  1, 0, 0, 0,
+  0, 0, 1, 0,
+  0, -1, 0, 0,
+  0, 0, 0, 1,
+)
+const SCENE_TO_DH = DH_TO_SCENE.clone().transpose()
+
 export function toSceneVector(point: THREE.Vector3) {
   return new THREE.Vector3(point.x, point.z, -point.y)
 }
@@ -42,9 +51,12 @@ export function calculateUR5(jointsDegrees: number[]): UR5Kinematics {
     jointOrigins.push(toSceneVector(origin))
   }
 
+  const sceneToolFrame = DH_TO_SCENE.clone().multiply(transform).multiply(SCENE_TO_DH)
+  sceneToolFrame.setPosition(0, 0, 0)
   return {
     frames,
     jointOrigins,
     endEffector: jointOrigins[jointOrigins.length - 1].clone(),
+    toolQuaternion: new THREE.Quaternion().setFromRotationMatrix(sceneToolFrame),
   }
 }
