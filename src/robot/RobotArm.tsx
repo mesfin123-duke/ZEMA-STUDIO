@@ -136,17 +136,17 @@ export default function RobotArm({ joints, gripperOpen = true }: Props) {
           <boxGeometry args={[0.075, 0.07, 0.012]} />
           <meshStandardMaterial color="#16b7a5" metalness={0.55} roughness={0.3} />
         </mesh>
-        {[-1, 1].map(side => <group key={side} position={[side * (gripperOpen ? 0.052 : 0.027), 0, -0.025]}>
+        {[-1, 1].map(side => <group key={side} position={[side * (gripperOpen ? 0.075 : 0.035), 0, -0.025]}>
           <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.018, 0.025, 0.085]} />
+            <boxGeometry args={[0.016, 0.036, 0.09]} />
             <meshStandardMaterial color="#aeb9c2" metalness={0.65} roughness={0.3} />
           </mesh>
-          <mesh position={[0, 0.012, -0.034]} castShadow>
-            <boxGeometry args={[0.02, 0.045, 0.018]} />
+          <mesh position={[-side * 0.006, 0, -0.027]} castShadow>
+            <boxGeometry args={[0.008, 0.032, 0.036]} />
             <meshStandardMaterial color="#263746" metalness={0.35} roughness={0.55} />
           </mesh>
-          <mesh position={[0, 0.012, -0.04]}>
-            <boxGeometry args={[0.021, 0.045, 0.008]} />
+          <mesh position={[-side * 0.006, 0, -0.027]}>
+            <boxGeometry args={[0.008, 0.032, 0.036]} />
             <meshStandardMaterial color="#16b7a5" roughness={0.65} />
           </mesh>
         </group>)}
