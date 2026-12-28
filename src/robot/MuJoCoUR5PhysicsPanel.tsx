@@ -12,8 +12,11 @@ type Props = {
   conveyorSpeed: number
   onConveyorRunningChange: (running: boolean) => void
   onConveyorSpeedChange: (speed: number) => void
-  productionCommand: { id:number; action:'start'|'resume'|'complete'; destination:'A'|'B' } | null
-  onProductionAction: (action:'start'|'resume'|'complete',destination:'A'|'B') => void
+  productionCommand: { id:number; action:'start'|'resume'|'complete'|'finish'; destination:'A'|'B' } | null
+  onProductionAction: (action:'start'|'resume'|'complete'|'finish',destination:'A'|'B') => void
+  onRunPickAndPlace: (destination:'A'|'B') => void
+  onCancelPickAndPlace: () => void
+  pickAndPlaceRunning: boolean
   onProductionTelemetry: (value: Pick<UR5PhysicsTelemetry,'opticalInfeed'|'opticalPickup'|'opticalExit'|'productionAuto'|'packagesDetected'|'packagesCompleted'|'activePackageId'|'sortBinA'|'sortBinB'|'cycleTime'|'lastCycleTime'|'sortingDestination'>) => void
   onGraspTelemetry: (telemetry: Pick<UR5PhysicsTelemetry, 'toolForce' | 'toolTorque' | 'leftPadForce' | 'rightPadForce' | 'graspQuality' | 'graspStatus' | 'graspStableSeconds'>) => void
   onRunningChange: (running: boolean) => void
@@ -22,7 +25,7 @@ type Props = {
   onSafetyReset: () => void
 }
 
-export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onConveyorPackagePosition,conveyorRunning,conveyorSpeed,onConveyorRunningChange,onConveyorSpeedChange,productionCommand,onProductionAction,onProductionTelemetry,onGraspTelemetry,onRunningChange,onSafetyTelemetry,emergencyStopRequest,onSafetyReset}:Props) {
+export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoints,onObjectPosition,onConveyorPackagePosition,conveyorRunning,conveyorSpeed,onConveyorRunningChange,onConveyorSpeedChange,productionCommand,onProductionAction,onRunPickAndPlace,onCancelPickAndPlace,pickAndPlaceRunning,onProductionTelemetry,onGraspTelemetry,onRunningChange,onSafetyTelemetry,emergencyStopRequest,onSafetyReset}:Props) {
   const engineRef=useRef<ZemaMuJoCoUR5|null>(null)
   const runningRef=useRef(false)
   const targetRef=useRef(joints)
@@ -68,6 +71,7 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
     if(!productionCommand||!engineRef.current)return
     if(productionCommand.action==='start')engineRef.current.startProduction()
     else if(productionCommand.action==='resume')engineRef.current.resumeProduction()
+    else if(productionCommand.action==='finish') engineRef.current.finishProduction(productionCommand.destination)
     else engineRef.current.completeProduction(productionCommand.destination)
     onConveyorRunningChange(true)
   },[productionCommand,onConveyorRunningChange])
@@ -87,6 +91,9 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
         <button className="secondary" onClick={()=>onProductionAction('resume','A')} disabled={!running||!engineRef.current}>Resume line</button>
         <button className="secondary" onClick={()=>onProductionAction('complete','A')} disabled={!running||!telemetry?.opticalPickup}>Sort to A</button>
         <button className="secondary" onClick={()=>onProductionAction('complete','B')} disabled={!running||!telemetry?.opticalPickup}>Sort to B</button>
+        <button className="run" onClick={()=>onRunPickAndPlace('A')} disabled={!running||!telemetry?.opticalPickup||pickAndPlaceRunning||telemetry?.safetyState!=='NORMAL'}>{pickAndPlaceRunning?'Sequence running…':'Auto pick → A'}</button>
+        <button className="run" onClick={()=>onRunPickAndPlace('B')} disabled={!running||!telemetry?.opticalPickup||pickAndPlaceRunning||telemetry?.safetyState!=='NORMAL'}>Auto pick → B</button>
+        <button className="secondary" onClick={onCancelPickAndPlace} disabled={!pickAndPlaceRunning}>Cancel sequence</button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:6,marginTop:9}}>
         {(['opticalInfeed','opticalPickup','opticalExit'] as const).map((key,index)=><div key={key} style={{padding:6,borderRadius:5,background:telemetry?.[key]?'#174b3b':'#20313d',color:telemetry?.[key]?'#75e5b6':'#a4b6c0',textAlign:'center'}}><b>{['INFEED','PICKUP','EXIT'][index]}</b><div>{telemetry?.[key]?'BEAM BLOCKED':'CLEAR'}</div></div>)}
@@ -95,7 +102,7 @@ export default function MuJoCoUR5PhysicsPanel({active,joints,gripperOpen,onJoint
         <span>Detected <b>{telemetry?.packagesDetected??0}</b></span><span>Completed <b>{telemetry?.packagesCompleted??0}</b></span><span>Active ID <b>{telemetry?.activePackageId||'—'}</b></span>
         <span>Bin A <b>{telemetry?.sortBinA??0}</b></span><span>Bin B <b>{telemetry?.sortBinB??0}</b></span><span>Cycle <b>{(telemetry?.cycleTime??0).toFixed(1)} s</b></span>
       </div>
-      <small style={{display:'block',marginTop:7,color:'#91a7b5'}}>Optical beams are simulated from package position. Auto mode stops at pickup; after the robot completes a pick, use Sort A/B then Resume. Sorting records the selected destination; it does not physically route the package to a bin.</small>
+      <small style={{display:'block',marginTop:7,color:'#91a7b5'}}>Optical beams are simulated from package position. Auto mode stops at pickup. Auto pick moves the UR5 through approach, grasp, lift and placement above the destination pads. Simulated bilateral finger contact validates the grasp; cancel or safety trips stop the sequence.</small>
     </div>
     <div style={{display:'flex',gap:7,marginBottom:10}}><button className="run" onClick={toggle} disabled={!engineRef.current}>{running?'Pause physics':'Start physics'}</button><button className="secondary" onClick={reset} disabled={!engineRef.current}>Reset / clear safety</button><button onClick={emergencyStop} disabled={!engineRef.current || !running} style={{background:'#a51f2b',color:'#fff',fontWeight:800}}>EMERGENCY STOP</button></div>
     <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
