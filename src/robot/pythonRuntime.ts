@@ -20,7 +20,7 @@ type WorkerMessage = { type: string; text?: string; message?: string; name?: str
 
 export async function runPythonProgram(code: string, bridge: PythonRobotBridge, signal?: AbortSignal) {
   if (signal?.aborted) throw new Error('Python program stopped by user.')
-  const workerUrl = `${import.meta.env.BASE_URL}zema-python-worker.js`
+  const workerUrl = '/zema-python-worker.js'
   const worker = new Worker(workerUrl)
   let snapshotTimer: number | undefined
   let settled = false
