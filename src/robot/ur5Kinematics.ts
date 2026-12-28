@@ -32,8 +32,11 @@ const DH_TO_SCENE = new THREE.Matrix4().set(
 )
 const SCENE_TO_DH = DH_TO_SCENE.clone().transpose()
 
+const UR5_BASE_HEIGHT = 0.12
+
 export function toSceneVector(point: THREE.Vector3) {
-  return new THREE.Vector3(point.x, point.z, -point.y)
+  // Keep the DH base frame at the physical pedestal top, matching MuJoCo.
+  return new THREE.Vector3(point.x, point.z + UR5_BASE_HEIGHT, -point.y)
 }
 
 export function calculateUR5(jointsDegrees: number[]): UR5Kinematics {
