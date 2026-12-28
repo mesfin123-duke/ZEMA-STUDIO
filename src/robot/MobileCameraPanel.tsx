@@ -46,6 +46,7 @@ export default function MobileCameraPanel({ active, pose, obstacles }: {
   active: boolean
   pose: MobilePose
   obstacles: DynamicObstacle[]
+  onTracks: (tracks: CameraTrack[]) => void
 }) {
   const [tracks, setTracks] = useState<CameraTrack[]>([])
   const cameraTracks = tracks.filter(track => performance.now() - track.lastSeen < 700)
@@ -54,14 +55,14 @@ export default function MobileCameraPanel({ active, pose, obstacles }: {
     <div className="camera-feed">
       {active ? <>
         <Canvas camera={{ position: [0, 0.48, 0], fov: 72, near: 0.04, far: 5 }} dpr={[1, 1.5]}>
-          <CameraScene pose={pose} obstacles={obstacles} onTracks={setTracks}/>
+          <CameraScene pose={pose} obstacles={obstacles} onTracks={(next) => { setTracks(next); onTracks(next) }}/>
         </Canvas>
         <div className="camera-overlay">
           {cameraTracks.map(track => <div key={track.trackId} className="camera-box" style={{
-            left: track.bbox.x / 320 * 100 + '%',
-            top: track.bbox.y / 180 * 100 + '%',
-            width: track.bbox.width / 320 * 100 + '%',
-            height: track.bbox.height / 180 * 100 + '%',
+            left: track.bbox.x * 100 + '%',
+            top: track.bbox.y * 100 + '%',
+            width: track.bbox.width * 100 + '%',
+            height: track.bbox.height * 100 + '%',
           }}><span>{track.label} · {(track.confidence * 100).toFixed(0)}%</span></div>)}
           <span className="camera-crosshair">+</span>
         </div>
